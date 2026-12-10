@@ -11,6 +11,15 @@ export const REFRESH_ICON = outline('<path d="M13 8a5 5 0 1 1-1.5-3.5"/><path d=
 /** An arrow going up out of a tray: send. */
 export const UPLOAD_ICON = outline('<path d="M8 10.5V2.5M5 5.5l3-3 3 3"/><path d="M2.5 10v3h11v-3"/>');
 
+/** A map pin: the place where the person is. */
+export const LOCATION_ICON = outline('<path d="M8 14s4.5-4 4.5-7.5a4.5 4.5 0 0 0-9 0C3.5 10 8 14 8 14z"/><circle cx="8" cy="6.5" r="1.6"/>');
+
+/** A camera: take a photo. */
+export const CAMERA_ICON = outline('<path d="M2 5.5h2.5l1-1.5h5l1 1.5H14v7H2z"/><circle cx="8" cy="8.8" r="2.2"/>');
+
+/** A paper clip: attach. */
+export const ATTACH_ICON = outline('<path transform="scale(.667)" stroke-width="1.8" d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>');
+
 /** A pen: rename. */
 export const RENAME_ICON = outline('<path d="M10.5 2.5l3 3-7.5 7.5H3v-3z"/><path d="M9 4l3 3"/>');
 
@@ -28,3 +37,9 @@ export const RELATE_ICON = outline('<path d="M6.5 9.5l3-3"/><path d="M7 4.5l.8-.
 
 /** An arrow leaving a sheet: export. */
 export const EXPORT_ICON = outline('<path d="M9 2.5H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h5"/><path d="M7 8h7M11.5 5.5 14 8l-2.5 2.5"/>');
+
+/** A folder with a plus: new folder. */
+export const NEW_FOLDER_ICON = outline('<path d="M1.5 3.5h4.2l1.3 1.5h7.5v7.5h-13z"/><path d="M8 7.5v3.5M6.25 9.25h3.5"/>');
+
+/** An arrow going in through a door: log in. */
+export const LOGIN_ICON = outline('<path d="M6.5 2.5h6a1 1 0 0 1 1 1v9a1 1 0 0 1-1 1h-6"/><path d="M2.5 8h7M7 5.5 9.5 8 7 10.5"/>');

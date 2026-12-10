@@ -50,8 +50,8 @@ const hashOf = (directory) => {
   return hash.digest('hex');
 };
 
-const sourceOf = ({ name, env, folder }) => {
-  const candidates = [process.env[env], `/sources/${name}`, resolve(ROOT, '..', '..', folder)].filter(Boolean);
+const sourceOf = ({ name, env, folders }) => {
+  const candidates = [process.env[env], `/sources/${name}`, ...folders.map((folder) => resolve(ROOT, '..', '..', folder))].filter(Boolean);
   return candidates.find((path) => existsSync(join(path, 'pyproject.toml')));
 };
 
@@ -64,7 +64,7 @@ export function buildLocalWheels(manifest, { force = false } = {}) {
   for (const entry of manifest.localSources ?? []) {
     const source = sourceOf(entry);
     if (!source) {
-      console.warn(`[python] no source of ${entry.name} found (${entry.env}, /sources/${entry.name}, ../../${entry.folder}): using its PyPI release, if the manifest pins one, else its committed wheel`);
+      console.warn(`[python] no source of ${entry.name} found (${entry.env}, /sources/${entry.name}, ${entry.folders.map((folder) => `../../${folder}`).join(', ')}): using its PyPI release, if the manifest pins one, else its committed wheel`);
       continue;
     }
 

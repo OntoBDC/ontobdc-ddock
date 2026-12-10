@@ -34,6 +34,17 @@
   .python-status::after { content: '|'; margin-left: 8px; color: var(--border-strong); }
   .statusbar-permission::after { content: '|'; margin-left: 8px; color: var(--border-strong); }
   .statusbar-container-availability { display: none; white-space: nowrap; }
+
+  /* Who is logged in: it sits at the right of the bar, before the about button, and takes the free space to its left. */
+  .statusbar-user { display: inline-flex; align-items: center; gap: 4px; min-width: 0; margin-left: auto; margin-right: 8px; }
+  .statusbar-user[hidden] { display: none; }
+  .statusbar-user::after { content: '|'; margin-left: 4px; color: var(--border-strong); }
+  .statusbar-user-name { max-width: 180px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--text-secondary); }
+  .statusbar .statusbar-user-button { width: 20px; height: 20px; padding: 2px; text-decoration: none; }
+  .statusbar .statusbar-user-button svg { width: 16px; height: 16px; }
+  @media (width <= 768px) {
+    .statusbar-user-name { display: none; }
+  }
   @media (width > 768px) {
     .statusbar-container-availability { display: inline; }
   }
@@ -202,7 +213,7 @@
   .tree-more:hover, .tree-more:focus { background: var(--surface-hover); color: var(--text-strong); outline: none; }
   .tree-node.selected > .tree-row > .tree-more:hover,
   .tree-node.selected > .tree-row > .tree-more:focus { background: var(--focus-overlay); color: var(--text-on-selection); }
-  .tree-more-menu { position: absolute; z-index: 9999; min-width: 220px; background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px; box-shadow: 0 8px 24px var(--shadow); }
+  .tree-more-menu { position: absolute; z-index: 9999; min-width: 220px; max-height: min(60vh, 420px); overflow-y: auto; background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: 6px; padding: 4px; box-shadow: 0 8px 24px var(--shadow); }
   .tree-more-menu-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; width: 100%; padding: 6px 10px; border: 0; border-radius: 4px; background: transparent; color: var(--text); text-align: left; font-size: 13px; cursor: pointer; }
   .tree-more-menu-item:not(:disabled):hover, .tree-more-menu-item:not(:disabled):focus { background: var(--selection); color: var(--text-on-selection); outline: none; }
   .tree-more-menu-label { white-space: nowrap; }
@@ -219,9 +230,16 @@
   }
   .home-start { max-width: 480px; margin: 0; text-align: left; }
   .home-loading { display: flex; align-items: center; gap: 12px; color: var(--text-secondary); font-size: 14px; }
+  .panel-loading { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
+  .panel-loading .home-spinner { width: 36px; height: 36px; border-width: 4px; }
+  /* The whole application darkened, with a spinner and what is going on, while something that takes a while is done: over everything, menus included. */
+  .busy-overlay { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 14px; }
+  .busy-overlay .home-spinner { width: 36px; height: 36px; border-width: 4px; border-color: rgba(255, 255, 255, .3); border-top-color: #fff; }
   .home-spinner { width: 18px; height: 18px; border: 2px solid var(--border-input); border-top-color: var(--text-link); border-radius: 50%; animation: home-spin .8s linear infinite; }
   @keyframes home-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .home-spinner { animation-duration: 2.4s; } }
+  .home-message { margin: 0; color: var(--text-secondary); font-size: 18px; font-weight: 600; line-height: 1.25; white-space: pre-wrap; }
+  .home-message + .home-message { margin-top: 14px; }
   .home-start h1 { margin: 0 0 14px; color: var(--text-secondary); font-size: 18px; font-weight: 600; line-height: 1.25; }
   .home-action {
     display: flex;
@@ -360,6 +378,100 @@
   .prompt-input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; padding: 6px 8px; resize: none; border: 0; background: transparent; color: var(--text); font: 13px/1.4 var(--font-mono, ui-monospace, monospace); outline: none; }
   .prompt-send { flex: 0 0 auto; width: 28px; padding: 0; border: 0; border-left: 1px solid var(--border); background: transparent; color: var(--text-link); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
   .prompt-send:hover, .prompt-send:focus-visible { background: var(--surface-hover); outline: none; }
+  /* The box where the person writes to the assistant, under its conversation: on a phone it is bigger, and in a grid area of its own. */
+  .message-box {
+    display: flex;
+    align-items: stretch;
+    gap: 8px;
+    padding: 8px;
+    background: var(--surface-raised);
+    border-top: 1px solid var(--border);
+    position: relative;
+  }
+  /* What the box offers after a slash: over the conversation, above the box, and as high as a part of the screen. */
+  .message-completion {
+    position: absolute;
+    left: 8px;
+    right: 8px;
+    bottom: 100%;
+    max-height: 40vh;
+    margin: 0 0 4px;
+    padding: 4px;
+    list-style: none;
+    overflow-y: auto;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--surface-raised);
+    box-shadow: 0 4px 16px rgba(0, 0, 0, .25);
+    z-index: 20;
+  }
+  .message-completion[hidden] { display: none; }
+  .message-completion-option {
+    display: flex;
+    flex-direction: column;
+    gap: 2px;
+    width: 100%;
+    padding: 8px 10px;
+    border: 0;
+    border-radius: 6px;
+    background: transparent;
+    color: var(--text);
+    font: inherit;
+    text-align: left;
+    cursor: pointer;
+  }
+  .message-completion-option:active { background: var(--surface-input); }
+  .message-completion-option strong { color: var(--text-strong); font-size: 14px; overflow-wrap: anywhere; }
+  .message-completion-option span { color: var(--text-muted); font-size: 12px; }
+  .message-completion-note { padding: 8px 10px; color: var(--text-muted); font-size: 13px; }
+  .message-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    box-sizing: border-box;
+    padding: 8px 10px;
+    resize: none;
+    border: 1px solid var(--border-input);
+    border-radius: 8px;
+    background: var(--surface-input);
+    color: var(--text-strong);
+    font-family: inherit;
+    font-size: 13px;
+    line-height: 1.4;
+    outline: none;
+  }
+  .message-input:focus { border-color: var(--text-link); }
+  /* Two places of 34px: the + button, which opens the menu of what else can be sent, above the button that sends. */
+  .message-actions {
+    flex: 0 0 auto;
+    display: flex;
+    flex-direction: column;
+    justify-content: flex-end;
+    gap: 6px;
+    width: 40px;
+  }
+  .message-send,
+  .message-attach {
+    flex: 0 0 auto;
+    width: 40px;
+    height: 34px;
+    padding: 0;
+    border: 0;
+    border-radius: 8px;
+    background: var(--text-link);
+    color: var(--background);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+  }
+  .message-attach {
+    border: 1px solid var(--border-input);
+    background: var(--surface-input);
+    color: var(--text-strong);
+  }
+  .message-send svg, .message-attach svg { width: 20px; height: 20px; }
+  .message-send:disabled { opacity: .45; cursor: not-allowed; }
+
   .about-menu-title { padding: 6px 10px; color: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
   .about-menu-row { display: flex; align-items: center; justify-content: space-between; gap: 24px; padding: 6px 10px; }
   .about-menu-version { color: var(--text-secondary); font-variant-numeric: tabular-nums; }
@@ -409,6 +521,84 @@
     overflow-wrap: anywhere;
     white-space: pre-line;
   }
+  .assistant-python { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; color: var(--text-muted); font-size: 12px; box-sizing: border-box; }
+  .assistant-python[hidden] { display: none; }
+  .assistant-options { display: flex; flex-wrap: wrap; gap: 8px; }
+  .assistant-option { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--surface-message); border: 1px solid var(--border-subtle); border-radius: 14px; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
+  .assistant-option:hover:not(:disabled), .assistant-option:focus-visible { background: var(--surface-hover); outline: none; }
+  .assistant-option:disabled { color: var(--text-muted); cursor: not-allowed; opacity: .6; }
+  .assistant-option-icon { display: inline-flex; }
+  .assistant-typing { display: flex; align-items: center; gap: 5px; align-self: flex-start; width: fit-content; padding: 12px 14px; }
+  .assistant-typing span { width: 7px; height: 7px; border-radius: 50%; background: var(--text-muted); animation: assistant-typing-bounce 1.2s ease-in-out infinite; }
+  .assistant-typing span:nth-child(2) { animation-delay: .15s; }
+  .assistant-typing span:nth-child(3) { animation-delay: .3s; }
+  @keyframes assistant-typing-bounce { 0%, 60%, 100% { transform: translateY(0); opacity: .5; } 30% { transform: translateY(-5px); opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .assistant-typing span { animation: none; } }
+  .assistant-activity { display: flex; flex-direction: column; gap: 4px; padding: 0 12px 12px; box-sizing: border-box; }
+  .assistant-activity:empty { display: none; }
+  .assistant-activity-row {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    color: var(--text-muted);
+    font-size: 12px;
+    font-style: italic;
+    overflow-wrap: anywhere;
+  }
+  .assistant-activity-label { flex: 1 1 auto; min-width: 0; }
+  .assistant-activity-time { flex: 0 0 auto; font-style: normal; font-variant-numeric: tabular-nums; }
+  .assistant-activity-row::before {
+    content: '';
+    flex: 0 0 auto;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: currentColor;
+    animation: assistant-activity-pulse 1.4s ease-in-out infinite;
+  }
+  @keyframes assistant-activity-pulse { 0%, 100% { opacity: .25; } 50% { opacity: 1; } }
+  @media (prefers-reduced-motion: reduce) { .assistant-activity-row::before { animation: none; } }
+  .assistant-bubble .entity-reference-link { color: var(--text-link); font-weight: 600; }
+  .assistant-result { white-space: pre-wrap; font-family: "Cascadia Code", "SFMono-Regular", Consolas, monospace; font-size: 12px; }
+  .assistant-result[data-failed] { border-color: var(--status-error); color: var(--text-error); }
+  .assistant-card { align-self: stretch; display: flex; flex-direction: column; gap: 10px; padding: 12px; background: var(--surface-message); border: 1px solid var(--border-subtle); border-left: 3px solid var(--text-link); border-radius: 4px 14px 14px 4px; color: var(--text); font-size: 13px; line-height: 1.45; overflow-wrap: anywhere; }
+  .assistant-card[data-severity="ERROR"] { border-left-color: var(--status-error); }
+  .assistant-card[data-severity="WARNING"] { border-left-color: var(--status-warning); }
+  .assistant-card[data-severity="SUCCESS"] { border-left-color: var(--status-success); }
+  .assistant-card-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .assistant-card-header strong { color: var(--text-strong); font-size: 14px; }
+  .assistant-card-badge { padding: 1px 8px; border-radius: 10px; background: var(--surface-hover); color: var(--text-secondary); font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: .04em; }
+  .assistant-card[data-severity="ERROR"] .assistant-card-badge { color: var(--text-error); }
+  .assistant-card[data-severity="SUCCESS"] .assistant-card-badge { color: var(--text-success); }
+  .assistant-card-description, .assistant-card-hint { margin: 0; color: var(--text-secondary); }
+  .assistant-card-lead { margin: 0; color: var(--text-strong); font-weight: 600; }
+  .assistant-card-fields { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+  .assistant-card-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .assistant-card-label { color: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+  .assistant-card-value { color: var(--text); font-size: 14px; overflow-wrap: anywhere; }
+  .assistant-card-nested { padding-left: 10px; border-left: 2px solid var(--border-subtle); }
+  .assistant-card-items { display: flex; flex-direction: column; gap: 8px; }
+  .assistant-card-item { display: flex; flex-direction: column; gap: 8px; padding: 10px 12px; background: var(--surface); border: 1px solid var(--border-subtle); border-radius: 10px; min-width: 0; }
+  .assistant-card-item-link { cursor: pointer; }
+  .assistant-card-item-link:hover, .assistant-card-item-link:focus-visible { border-color: var(--accent); outline: none; }
+  .assistant-card-item-link .assistant-card-item-title { text-decoration: underline; text-decoration-color: var(--border-subtle); text-underline-offset: 3px; }
+  .assistant-card-item-title { color: var(--text-strong); font-size: 14px; overflow-wrap: anywhere; }
+  .assistant-card-list { margin: 0; padding-left: 18px; }
+  .assistant-card-checks { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+  .assistant-card-checks li { display: flex; align-items: baseline; gap: 8px; }
+  .assistant-card-mark { flex: 0 0 auto; width: 16px; font-weight: 700; text-align: center; }
+  .assistant-card-checks li[data-state="ok"] .assistant-card-mark { color: var(--text-success); }
+  .assistant-card-checks li[data-state="failed"] .assistant-card-mark { color: var(--text-error); }
+  .assistant-card-checks li[data-state="warning"] .assistant-card-mark { color: var(--status-warning); }
+  .assistant-card-tree { list-style: none; margin: 0; padding: 0; }
+  .assistant-card-children { margin-left: 8px; padding-left: 10px; border-left: 1px solid var(--border-subtle); }
+  .assistant-card-kind { margin-left: 6px; color: var(--text-muted); font-size: 11px; }
+  .assistant-card-table { width: 100%; border-collapse: collapse; }
+  .assistant-card-table th { text-align: left; color: var(--text-muted); font-size: 11px; font-weight: 600; padding: 0 0 4px; }
+  .assistant-card-table th:not(:first-child), .assistant-card-table td:not(:first-child) { text-align: right; white-space: nowrap; padding-left: 12px; }
+  .assistant-card-table td { padding: 3px 0; border-top: 1px solid var(--border-subtle); }
+  .assistant-card-cell { display: flex; flex-direction: column; gap: 3px; }
+  .assistant-card-bar { display: block; height: 4px; border-radius: 2px; background: var(--text-link); opacity: .7; }
   .assistant-bubble[data-from="user"] { align-self: flex-end; max-width: 85%; background: var(--selection); border-color: transparent; color: var(--text-on-selection); border-radius: 14px 14px 4px 14px; }
 
   /* Image and PDF tabs: one file, as the browser renders it. */
@@ -441,6 +631,7 @@
   .entity-action { width: 22px; height: 22px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--text); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
   .entity-action:hover:not(:disabled), .entity-action:focus-visible { background: var(--surface-hover); color: var(--text-strong); outline: none; }
   .entity-action:disabled { color: var(--text-disabled); cursor: default; }
+  .entity-action[hidden] { display: none; }
   /* The tags of an entity: at the right of the tab, well below the buttons, with the fields beside them. */
   .entity-aside { float: right; box-sizing: border-box; width: min(280px, 34%); margin: 56px 0 24px 24px; }
   .tag-cloud { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
@@ -502,8 +693,16 @@
   .image-panel { display: flex; align-items: center; justify-content: center; }
   .image-panel img { max-width: 100%; max-height: 100%; object-fit: contain; }
   .html-panel iframe,
+  .pdf-pages { display: flex; flex-direction: column; gap: 8px; padding: 8px; box-sizing: border-box; background: var(--document-background); }
+  .pdf-pages canvas { display: block; width: 100%; height: auto; min-height: 120px; background: #fff; }
   .pdf-panel iframe { display: block; width: 100%; height: 100%; border: 0; }
   .html-panel iframe { background: #fff; }
+  .listing-panel { padding: 12px 16px; overflow: auto; height: 100%; box-sizing: border-box; }
+  .listing-dataset h3 { margin: 12px 0 8px; font-size: 14px; color: var(--text-strong); }
+  .listing-table { border-collapse: collapse; font-size: 13px; width: 100%; }
+  .listing-table th, .listing-table td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  .listing-table th { position: sticky; top: 0; background: var(--surface-raised); color: var(--text-strong); }
+  .listing-failed { color: var(--text-strong); }
   .txt-panel pre { margin: 0; padding: 12px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
   .md-panel .md-content { max-width: 860px; margin: 0 auto; padding: 16px 24px; font-size: 14px; line-height: 1.6; }
   .md-panel h1, .md-panel h2, .md-panel h3 { margin: 1.2em 0 .5em; line-height: 1.25; color: var(--text-strong); }
@@ -610,6 +809,8 @@
   .confirm-dialog::backdrop { background: rgba(0, 0, 0, .5); }
   .confirm-dialog h2 { margin: 0 0 8px; font-size: 15px; }
   .confirm-dialog p { margin: 0 0 16px; overflow-wrap: anywhere; }
+  /* The field of a prompt has the room below it that the message of a confirmation has, so the buttons do not touch it. */
+  .confirm-dialog .entity-editor { margin-bottom: 16px; }
   .confirm-dialog-actions { display: flex; justify-content: flex-end; gap: 8px; }
   .confirm-dialog-actions button { padding: 5px 14px; border: 1px solid var(--border); border-radius: 4px; background: transparent; color: var(--text); font: inherit; cursor: pointer; }
   .confirm-dialog-actions button:hover, .confirm-dialog-actions button:focus-visible { background: var(--selection); outline: none; }
@@ -641,10 +842,22 @@
   .carousel-range, .carousel-empty { margin: 6px 0 0; text-align: center; color: var(--text-muted); font-size: 12px; }
   .entity-fields { display: grid; grid-template-columns: max-content 1fr; gap: 4px 16px; margin: 0; }
   .entity-fields dt { color: var(--text-muted); }
+  .entity-group { margin-top: 20px; }
+  .entity-group-title { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; padding-bottom: 4px; border-bottom: 1px solid var(--border); font-size: 13px; font-weight: 600; color: var(--text-strong); cursor: pointer; list-style: none; user-select: none; }
+  .entity-group-title::-webkit-details-marker { display: none; }
+  .entity-group-title::before { content: ''; flex: 0 0 auto; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+  .entity-group[open] > .entity-group-title::before { transform: rotate(45deg); }
+  .entity-group-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
   .entity-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
   .table-viewer { overflow: auto; color: var(--text); font-size: 13px; }
   .entity-table { border-collapse: collapse; width: max-content; min-width: 100%; }
   .entity-table th, .entity-table td { min-width: 160px; max-width: 320px; padding: 6px 12px; border-bottom: 1px solid var(--border); text-align: left; vertical-align: top; }
+  .entity-table .cell-input { width: 100%; box-sizing: border-box; background: transparent; color: inherit; border: 1px solid transparent; padding: 2px 4px; font: inherit; }
+  .entity-table .cell-input:hover, .entity-table .cell-input:focus { border-color: var(--border); }
+  .entity-table tfoot td { padding: 4px 12px; }
+  .table-viewer .table-add { min-width: 32px; padding: 2px 10px; cursor: pointer; background: transparent; color: inherit; border: 1px dashed var(--border); border-radius: 4px; }
+  .table-viewer .table-add:hover { border-style: solid; }
+  .table-viewer > .table-add { margin: 4px 12px; }
   .entity-table th { position: sticky; top: 0; background: var(--background); color: var(--text-muted); font-weight: 600; white-space: nowrap; }
   .entity-table td .cell { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 3; line-clamp: 3; overflow: hidden; overflow-wrap: anywhere; }
   .entity-table td.entity-empty { color: var(--text-muted); }

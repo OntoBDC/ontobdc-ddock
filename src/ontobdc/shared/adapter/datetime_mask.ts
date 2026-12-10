@@ -25,7 +25,9 @@ const PATTERN = /yyyy|yy|MM|M|dd|d|HH|H|hh|h|mm|ss|a/g;
  * and time is returned as it came, so a value is never lost to its mask.
  */
 export function applyMask(value: string, mask: string): string {
-  const date = new Date(value);
+  const dayOnly = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  // A day without a time is that day, not a moment: parsing it as UTC would show the previous day west of Greenwich.
+  const date = dayOnly ? new Date(Number(dayOnly[1]), Number(dayOnly[2]) - 1, Number(dayOnly[3])) : new Date(value);
   if (!value.trim() || Number.isNaN(date.getTime())) return value;
   return mask.replace(PATTERN, (token) => TOKENS[token](date));
 }

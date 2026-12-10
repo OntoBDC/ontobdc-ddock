@@ -12,6 +12,8 @@ export type ActionMenuOption = {
   event: AppEventType;
   shortcut?: MessageKey;
   disabled?: boolean;
+  /** What the option adds to the payload the panel gives, such as which action of an addon it is. */
+  data?: Record<string, unknown>;
 };
 
 /** The ⋯ menu a panel shows, in the order its options are shown. */
@@ -46,7 +48,7 @@ export function createActionMenu(source: string): ActionMenu {
       icon: option.icon,
       shortcut: option.shortcut ? translate(option.shortcut) : undefined,
       disabled: option.disabled === true,
-      run: () => publish(source, option.event, payload),
+      run: () => publish(source, option.event, option.data ? { ...(payload as object), ...option.data } : payload),
     }));
 
   return {

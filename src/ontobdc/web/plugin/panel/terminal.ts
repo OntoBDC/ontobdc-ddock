@@ -134,6 +134,10 @@ export default function makeTerminal(): Mountable {
       if (payload.result) showResult(payload.result);
       writeLines(translate('terminal.failure', { message: payload.message }), RED);
     }),
+    // The detail of what a listener could not do, which is for the one who looks for the cause, not for the conversation.
+    eventBus.subscribe('presentation.listener.failed', ({ payload }) => {
+      if (payload) writeLines(translate('terminal.listener.failed', { listener: payload.listener, event: payload.event, message: payload.message }), RED);
+    }),
     eventBus.subscribe('presentation.main.command.invalid', ({ payload }) => {
       if (payload) writeLines(translate('terminal.invalid', { reason: payload.reason }), RED);
     }),

@@ -1,15 +1,19 @@
 import type {
   PythonCommandRequest,
   PythonCommandResult,
+  PythonCommandUtterancesRequest,
+  PythonCommandUtterancesResult,
   PythonFeatureMessageRequest,
   PythonPackageVersionsRequest,
   PythonPackageVersionsResult,
+  FeatureMessageOption,
   PythonFeatureMessageResult,
 } from '@/ontobdc/shared/domain/model/python-command';
 import type { CommandExecutionResult } from '@/ontobdc/shared/domain/model/command-execution';
-import type { CommandQueueSnapshot } from '@/ontobdc/shared/domain/model/command-queue';
+import type { CommandQueueSnapshot, RemoteCommandsSnapshot } from '@/ontobdc/shared/domain/model/command-queue';
+import type { ServerAnswer } from '@/ontobdc/shared/domain/model/server-answer';
 import type { EntityComment } from '@/ontobdc/shared/domain/model/comment';
-import type { EntityGroup } from '@/ontobdc/shared/domain/model/entity';
+import type { EntityGroup, EntityItem } from '@/ontobdc/shared/domain/model/entity';
 import type { DayEntry } from '@/ontobdc/shared/domain/model/history';
 import type { RemoteContainerEntry } from '@/ontobdc/shared/domain/model/remote-container';
 import type { ContainerOpened } from '@/ontobdc/shared/domain/model/container';
@@ -38,6 +42,10 @@ export type ExplorerMenuAction = { group: ExplorerGroupId; action: string; item:
 type ExplorerEvents = {
   /** A file was double-clicked, or opened from its menu; item contains its path in the container. */
   'presentation.explorer.file.activated': { item: string };
+  /** The person asked to open the original of a file that has an alternative, which is what is opened in its place; item is its path in the container. */
+  'presentation.explorer.file.original.requested': { item: string };
+  /** The person chose, in the menu of a file, an action an addon put there; `action` is its id and `item` the path of the file in the container. What it asks for is up to the listeners of the addon. */
+  'presentation.explorer.file.action.requested': { item: string; action: string };
   /** A file was activated and no capability can open it; `extension` is the one of the file, in lower case, and empty when it has none. */
   'presentation.explorer.file.unsupported': { item: string; extension: string };
   /** The person asked to read a file of the container again, such as one that was changed by a command; item is its path. The tabs that show it draw it again. */
@@ -60,6 +68,12 @@ type ExplorerEvents = {
   'presentation.explorer.file.relate.failed': { item: string; message: string };
   'presentation.explorer.file.rename.failed': { item: string; message: string };
   'presentation.explorer.file.delete.failed': { item: string; message: string };
+  /** Say this text in the Home tab, once a project is open and the tab has nothing else to show. */
+  'presentation.home.message.requested': { text: string };
+  /** The person asked, in the box of the message, to add files to the entity of the active tab. */
+  'presentation.assistant.files.add.requested': undefined;
+  /** The person asked, in the box of the message, to add a photo, taken with the camera, to the entity of the active tab. */
+  'presentation.assistant.photo.add.requested': undefined;
   /** The user chose to upload files; path is where they go, in the container: a directory, or "" for the root of the container. */
   'presentation.explorer.file.upload.requested': { path: string };
   /** The user picked files on their computer to upload to path (as in the request); nothing was sent yet. */
@@ -68,6 +82,10 @@ type ExplorerEvents = {
   'presentation.explorer.file.uploaded': { path: string; files: string[]; skipped: string[] };
   /** The picked files could not be written into path of the container. */
   'presentation.explorer.file.upload.failed': { path: string; message: string };
+  /** The person asks for a new folder in `path` of the container: a directory, or an empty text for the root. */
+  'presentation.explorer.folder.create.requested': { path: string };
+  /** The folder could not be made; `path` is where it was to go. */
+  'presentation.explorer.folder.create.failed': { path: string; message: string };
   /** The FILES group's tree was (re)found; replaces its nodes. */
   'presentation.container.files.found': { nodes: ExplorerNode[] };
 };
@@ -91,6 +109,8 @@ type CoreEvents = {
   'presentation.container.open.requested': undefined;
   'presentation.container.new.requested': { name: string };
   /** The person asks for the containers of the server. */
+  /** The person asked to pick a container of the server: the modal with the containers opens. */
+  'presentation.container.remote.picker.requested': undefined;
   'presentation.container.remote.list.requested': undefined;
   /** The server listed its containers. */
   'presentation.container.remote.list.succeeded': { containers: RemoteContainerEntry[] };
@@ -123,12 +143,18 @@ type CoreEvents = {
   };
   /** The login did not finish: the person closed its tab (`cancelled`), or something failed, and `message` says what. Nobody is logged in. */
   'presentation.user.login.failed': { message: string; cancelled: boolean };
+  /** The person asks to log out. */
+  'presentation.user.logout.requested': undefined;
+  /** The person is logged out: the access token of the server was forgotten. */
+  'presentation.user.logout.succeeded': undefined;
   /** The person chose a container the server lists, by its URI. */
   'presentation.container.connect.requested': { container: string };
   /** The server answered the inspection of the container the person chose. */
   'presentation.container.remote.inspect.succeeded': { container: string; answer: unknown };
   /** The inspection of the container the person chose could not be done. */
   'presentation.container.remote.inspect.failed': { container: string; message: string };
+  /** The container of the server could not be opened from the folder of the project. */
+  'presentation.container.remote.open.failed': { container: string; message: string };
   /** Container adapters report operation progress and results to panels. */
   'presentation.container.create.started': { name: string };
   'presentation.container.create.failed': { message: string };
@@ -153,13 +179,15 @@ type CoreEvents = {
 
   /** Something failed but the application keeps running; the message says what. */
   'presentation.exception.listener.raised': { message: string };
+  /** A listener failed on an event it listens to: which listener, which event, and why. */
+  'presentation.listener.failed': { listener: string; event: string; message: string };
 
   /** The Python worker is loading the runtime and its local packages. */
   'presentation.python.loading': undefined;
   /** The runtime is at one of the steps of loading: the runtime itself, the packages of Pyodide, the wheels of the project. */
   'presentation.python.progress': { stage: 'runtime' | 'packages' | 'wheels' };
-  /** Runtime and packages are ready; includes the installed OntoBDC version. */
-  'presentation.python.ready': { ontobdcVersion: string };
+  /** The runtime is ready; the Python of the browser says the installed OntoBDC version, and the server, which is ready with the page, none. */
+  'presentation.python.ready': { ontobdcVersion?: string };
   /** Python initialization failed; ready remains false. */
   'presentation.python.failed': { message: string };
   /** The runtime worker has been terminated. */
@@ -175,6 +203,10 @@ type CoreEvents = {
   'presentation.brasidatacenter.message.requested': PythonFeatureMessageRequest;
   'presentation.brasidatacenter.message.completed': PythonFeatureMessageResult;
   'presentation.brasidatacenter.message.failed': { requestId: string; message: string };
+  /** Correlated lookups of the ways of asking for the commands, in the usage ontology; no container mount involved. */
+  'presentation.brasidatacenter.utterances.requested': PythonCommandUtterancesRequest;
+  'presentation.brasidatacenter.utterances.completed': PythonCommandUtterancesResult;
+  'presentation.brasidatacenter.utterances.failed': { requestId: string; message: string };
   /** Ask the runtime which versions of these packages are installed in it. */
   'presentation.python.packages.requested': PythonPackageVersionsRequest;
   'presentation.python.packages.completed': PythonPackageVersionsResult;
@@ -185,6 +217,12 @@ type CoreEvents = {
   'presentation.python.queue.requested': undefined;
   /** The queue of commands that share the runtime changed: what runs, what waits, what is over. */
   'presentation.python.queue.changed': CommandQueueSnapshot;
+  /** A server answered a command, whether it worked or not: `url` is the route it was asked at, and `payload` is the answer as it came. */
+  'presentation.remote.command.answered': { url: string; payload: ServerAnswer };
+  /** Ask for the commands that run at a server as they are now, including after a panel is remounted; the answer is remote.queue.changed. */
+  'presentation.remote.queue.requested': undefined;
+  /** The commands that run at a server changed: the ones running, and the ones over. */
+  'presentation.remote.queue.changed': RemoteCommandsSnapshot;
 
   /** A panel resize interaction began, carrying the panel resize data. */
   'presentation.main.panel.resize.started': PanelResizePayload;
@@ -197,6 +235,10 @@ type CoreEvents = {
   'presentation.main.panel.closed': PanelClosedPayload;
   /** The active tab of a container changed; `id` is null when no tab is left, `kind` says what the tab shows and `entityId` is the global id of the entity of an entity tab and `path` the path in the container of the file of a file tab. */
   'presentation.main.panel.activated': { container: string; id: string | null; kind: 'entity' | 'entity-new' | 'table' | 'tag' | 'file' | 'other'; entityId?: string; path?: string };
+  /** The tab with this id is reading what it shows: a panel says so with `data-state="loading"` on its element. */
+  'presentation.main.panel.loading.started': { id: string };
+  /** The tab with this id stopped reading, because it drew what it shows, failed to, or was closed. */
+  'presentation.main.panel.loading.finished': { id: string };
   /** Ask a container to mount a registered panel; existing ids are reused. */
   'presentation.main.panel.open.requested': {
     container: string;
@@ -211,6 +253,8 @@ type CoreEvents = {
   'presentation.main.about.requested': undefined;
   /** The installed versions: one entry per package, `version` null when the package is not installed. */
   'presentation.main.about.found': { packages: Array<{ name: string; label: string; version: string | null }> };
+  /** The versions could not be looked up (a server that asks the person to log in first, for one); `message` says why. */
+  'presentation.main.about.failed': { message: string };
 
   /** Ask a container to close the tab with this id; an id that is not open is ignored. */
   'presentation.main.panel.close.requested': { container: string; id: string };
@@ -237,6 +281,7 @@ type CoreEvents = {
   'presentation.main.panel.entity.opened': { id: string; panelId: string };
   /** The tab of a HEIC photo was closed; item is the path of the file in the container. */
   'presentation.main.heic.closed': { item: string };
+  'presentation.main.heic_original.closed': { item: string };
 
 
   /** `ontobdc container --entity` answered: the groups of the database, one per dataset; replaces every group. */
@@ -270,6 +315,8 @@ type CoreEvents = {
   'presentation.entity.edit.requested': { id: string };
   'presentation.entity.edit.cancelled': { id: string };
   /** The person asked to save: `changes` has the fields they changed, by name, with their new values. */
+  /** The person asked, with the `+` of the table of a group that can add (`addable`), for a new entity of the group. */
+  'presentation.table.row.add.requested': { group: string };
   'presentation.entity.save.requested': { id: string; changes: Record<string, string> };
   /** The changes were saved; the edit is over. */
   /** The changes of an entity were saved; `changed` names the fields that were. */
@@ -278,6 +325,10 @@ type CoreEvents = {
   'presentation.entity.delete.requested': { id: string };
   /** The person asks to read one entity again, from its tab; the id is the entity of the tab. */
   'presentation.entity.refresh.requested': { id: string };
+  /** The person chose a button an addon put on the bar of the tab of an entity: `action` is its id, and id the entity of the tab. */
+  'presentation.entity.action.requested': { action: string; id: string };
+  /** An addon knows something new that decides which of its buttons are on the bar of the tabs of the entities (`applies` of an action): the tabs ask each button again. */
+  'presentation.entity.actions.changed': Record<string, never>;
   /** The entity was read again: the dataset that keeps it, with that entity only; it replaces the one the repository has. */
   'presentation.container.entity.found': { groups: EntityGroup[] };
   /** The entity could not be read again; the tab keeps what it showed. */
@@ -291,6 +342,8 @@ type CoreEvents = {
   'presentation.container.refresh.requested': undefined;
   /** `ontobdc container --refresh` ran and worked; requestId is the one of that command. */
   'presentation.container.refresh.completed': { requestId: string };
+  /** The container could not be read again after a change made to it (files sent to it); the message says why. */
+  'presentation.container.refresh.failed': { message: string };
 
   /** A command was requested; the terminal shows it and the run listener executes it. */
   'presentation.main.command.requested': { requestId: string; command: string; container?: 'none' };
@@ -301,8 +354,33 @@ type CoreEvents = {
   /** The command was rejected before running, with the reason. */
   'presentation.main.command.invalid': { requestId: string; reason: string };
 
-  /** The assistant has a new message to show, such as the first-load welcome text; `from` is `user` when it is what the person said, in a dialog with it. */
-  'presentation.assistant.message.sent': { text: string; from?: 'user' };
+  /** The person wrote a message to the assistant. */
+  /** `lookup` says the text is a term to look the modelling of up (the button of the modelling), not a sentence to understand. */
+  'presentation.assistant.message.sent': { text: string; lookup?: true };
+  /** Someone took a message of the person and is working on it: the assistant shows that it is writing, until the same id is finished. */
+  'presentation.assistant.thinking.started': { id: string };
+  /** What was taken is over: its answer is in the conversation, or it failed. An id that was not started is nothing to the assistant. */
+  'presentation.assistant.thinking.finished': { id: string };
+  /**
+   * A command the person wrote to the assistant created an entity: the entity as the container keeps it now, and the role its facade
+   * gives each field in the card of a listing (`title` or `summary`), by the identifier of the field. `requestId` is the one of the command.
+   */
+  'presentation.assistant.entity.created': { requestId: string; entity: EntityItem; listing: Record<string, 'title' | 'summary'> };
+  /** The entity a command of the assistant created could not be read back, or its facade could not; the message says why. */
+  'presentation.assistant.entity.failed': { requestId: string; message: string };
+  /** The assistant has something to say: a message of its own, with the actions it offers as buttons, which the assistant draws. */
+  'presentation.assistant.reply.requested': {
+    text: string;
+    options?: FeatureMessageOption[];
+    /** What the message of the person may mean, each a button: a command, by the line that runs it, or an entity to open. */
+    suggestions?: Array<{ label: string; commandLine: string } | { label: string; open: { group: string; id: string } }>;
+    /** The reply says something went wrong: it is drawn as the error of a command. */
+    failed?: boolean;
+  };
+  /** The person chose one of the commands the assistant suggested, with the line that runs it. */
+  'presentation.assistant.suggestion.chosen': { commandLine: string };
+  /** Someone asks the box of the messages to hold this text, for the person to finish and send; the first value to say is selected. */
+  'presentation.assistant.input.fill.requested': { text: string };
 
   /** Requests the light or dark color theme; does not mean it has been applied. */
   'presentation.main.theme.change.requested': { theme: 'light' | 'dark' };

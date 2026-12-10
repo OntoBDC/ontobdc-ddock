@@ -1,4 +1,7 @@
+import { documentLink } from '@/ontobdc/shared/adapter/document-link';
 import { documentTitle } from '@/ontobdc/shared/adapter/document-iri';
+import { entityLink } from '@/ontobdc/shared/adapter/entity-link';
+import { isEntityReference } from '@/ontobdc/shared/adapter/entity-references';
 import { keepApplied, panelAndFacade, type FacadeField } from '@/ontobdc/shared/adapter/facade-labels';
 import type { CapabilityContext, CapabilityMetadata } from '@/ontobdc/shared/domain/model/capability';
 
@@ -24,8 +27,13 @@ function rawOf(detail: HTMLElement): string[] {
  *   HTML list, one item for each value, even when it has a single one.
  * - A field whose facade has a resource facade with a `title` points to
  *   resources: each value is shown by the title of the resource (for a
- *   document, the name of its file) and keeps its IRI as the tooltip. A value
+ *   document, the name of its file) and keeps its IRI as the tooltip. A
+ *   document is a link that opens the file in a tab, as the explorer does. A value
  *   that names no document stays as it is.
+ * - A field that holds the global ids of entities of the container (`isEntityReference`)
+ *   shows each by the title of the entity, as a link that opens the entity in a tab
+ *   of the application; over it, the description of the entity, or a message that it has none.
+ *   An id that is not among the entities read stays as it is.
  *
  * Every other field is left as the panel drew it.
  */
@@ -39,7 +47,7 @@ export class EntityResourceFieldsResolvedCapability {
     const { panel, facade } = panelAndFacade(context);
     const fields = new Map<string, FacadeField>(facade.fields.map((field) => [field.identifier, field]));
     const handled = facade.fields
-      .filter((field) => field.multivalued === true || this.titled(field))
+      .filter((field) => field.multivalued === true || this.titled(field) || isEntityReference(field))
       .map((field) => field.identifier);
 
     await keepApplied(panel, watching, () => {
@@ -47,7 +55,7 @@ export class EntityResourceFieldsResolvedCapability {
         const field = fields.get(term.dataset.field ?? '');
         const detail = term.nextElementSibling as HTMLElement | null;
         if (!field || !detail || detail.classList.contains('entity-empty')) continue;
-        if (field.multivalued !== true && !this.titled(field)) continue;
+        if (field.multivalued !== true && !this.titled(field) && !isEntityReference(field)) continue;
 
         const raw = rawOf(detail);
         const values = (field.multivalued === true ? raw.flatMap((text) => text.split(SEPARATOR)) : raw)
@@ -60,14 +68,24 @@ export class EntityResourceFieldsResolvedCapability {
           const list = document.createElement('ul');
           list.append(...values.map((value) => {
             const item = document.createElement('li');
-            item.textContent = shown(value);
-            if (shown(value) !== value) item.title = value;
+            const link = this.linked(field, value);
+            if (link) {
+              item.append(link);
+            } else {
+              item.textContent = shown(value);
+              if (shown(value) !== value) item.title = value;
+            }
             return item;
           }));
           detail.replaceChildren(list);
         } else {
-          detail.textContent = shown(values[0]);
-          if (shown(values[0]) !== values[0]) detail.title = values[0];
+          const link = this.linked(field, values[0]);
+          if (link) {
+            detail.replaceChildren(link);
+          } else {
+            detail.textContent = shown(values[0]);
+            if (shown(values[0]) !== values[0]) detail.title = values[0];
+          }
         }
       }
     });
@@ -77,6 +95,12 @@ export class EntityResourceFieldsResolvedCapability {
       entity: { id: context.parameters.id, panelId: context.parameters.panelId },
       result: { fields: handled },
     });
+  }
+
+  /** The link a value of the field is: to the entity it names, or to the document. None when it names neither. */
+  private linked(field: FacadeField, value: string): HTMLAnchorElement | undefined {
+    if (isEntityReference(field)) return entityLink(value);
+    return this.titled(field) ? documentLink(value) : undefined;
   }
 
   /** The facade of the resources the field points to exposes a title. */

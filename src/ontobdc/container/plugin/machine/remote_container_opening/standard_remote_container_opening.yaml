@@ -1,0 +1,53 @@
+statechart:
+  name: StandardRemoteContainerOpening
+  description: "Statechart for opening, in the browser, a container that the server holds."
+
+  root state:
+    name: standard_remote_container_opening
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before anything was prepared."
+          pt-br: "Estado inicial antes de qualquer preparação."
+        transitions:
+          - target: temporary_folder_available
+            guard: handler.can_transit_to(to_state = RemoteContainerOpeningStatePort.TEMPORARY_FOLDER_AVAILABLE)
+            action: handler.perform_state_transition(to_state = RemoteContainerOpeningStatePort.TEMPORARY_FOLDER_AVAILABLE)
+
+      - name: temporary_folder_available
+        label:
+          en: "Temporary Folder Available"
+          pt-br: "Pasta Temporária Disponível"
+        description:
+          en: "A folder in the storage of the browser holds what the container brings."
+          pt-br: "Uma pasta no armazenamento do navegador guarda o que o contêiner traz."
+        transitions:
+          - target: remote_container_origin_defined
+            guard: handler.can_transit_to(to_state = RemoteContainerOpeningStatePort.REMOTE_CONTAINER_ORIGIN_DEFINED)
+            action: handler.perform_state_transition(to_state = RemoteContainerOpeningStatePort.REMOTE_CONTAINER_ORIGIN_DEFINED)
+
+      - name: remote_container_origin_defined
+        label:
+          en: "Remote Container Origin Defined"
+          pt-br: "Origem do Contêiner Remoto Definida"
+        description:
+          en: "The folder of the project knows where the files it does not hold come from."
+          pt-br: "A pasta do projeto sabe de onde vêm os arquivos que ela não guarda."
+        transitions:
+          - target: remote_container_opened
+            guard: handler.can_transit_to(to_state = RemoteContainerOpeningStatePort.REMOTE_CONTAINER_OPENED)
+            action: handler.perform_state_transition(to_state = RemoteContainerOpeningStatePort.REMOTE_CONTAINER_OPENED)
+
+      - name: remote_container_opened
+        label:
+          en: "Remote Container Opened"
+          pt-br: "Contêiner Remoto Aberto"
+        description:
+          en: "The temporary folder was opened as the container."
+          pt-br: "A pasta temporária foi aberta como o contêiner."
+        type: final

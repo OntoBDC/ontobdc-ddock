@@ -1,5 +1,6 @@
 import { ContainerFileRepository } from '@/ontobdc/shared/adapter/container-file-repository';
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
+import { Runtime } from '@/ontobdc/shared/adapter/runtime';
 import { openContainer, workspaceContainerSource } from '@/ontobdc/shared/adapter/container-source';
 import { NewContainerMachine } from '@/ontobdc/container/plugin/machine/new_container/machine';
 import { ContainerCreationCancelledError } from '@/ontobdc/shared/domain/exception/container-creation';
@@ -42,6 +43,10 @@ export class OnContainerNewRequested {
    */
   async run(): Promise<void> {
     if (!this.request?.name) throw new Error('The new container request carries no name.');
+    if (Runtime.isServer()) {
+      eventBus.publish('presentation.container.create.failed', SOURCE, { message: 'A container cannot be made in a folder of this computer: this application runs its commands at the server, and opens its projects.' });
+      return;
+    }
 
     try {
       const machine = new NewContainerMachine(this.request);
@@ -52,7 +57,7 @@ export class OnContainerNewRequested {
       const name = machine.containerFolderName();
       if (!name) throw new Error('The machine did not say the folder the container was made in.');
       const folder = (await ContainerFileRepository.of(root).directory(name)).handle;
-      await openContainer(workspaceContainerSource(folder, root), SOURCE);
+      await openContainer(workspaceContainerSource(folder, root), SOURCE, 'local');
     } catch (error) {
       if (error instanceof ContainerCreationCancelledError) {
         eventBus.publish('presentation.container.create.cancelled', SOURCE);

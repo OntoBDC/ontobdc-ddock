@@ -1,3 +1,4 @@
+import { onOpenGesture } from '@/ontobdc/shared/adapter/viewport';
 import { createViewToggle } from '@/ontobdc/shared/adapter/view-toggle';
 import { onLocaleChange, translate } from '@/ontobdc/shared/plugin/i18n';
 
@@ -70,7 +71,7 @@ export function createCarousel(options: CarouselOptions = {}): Carousel {
     const image = document.createElement('img');
     image.alt = item.caption;
     image.title = translate('carousel.openImage');
-    image.addEventListener('dblclick', () => options.onOpen?.(item.id));
+    onOpenGesture(image, () => options.onOpen?.(item.id));
     const caption = document.createElement('figcaption');
     caption.textContent = item.caption;
     slide.append(image, caption);
@@ -95,7 +96,7 @@ export function createCarousel(options: CarouselOptions = {}): Carousel {
     button.type = 'button';
     button.textContent = item.caption;
     button.title = translate('carousel.openImage');
-    button.addEventListener('dblclick', () => options.onOpen?.(item.id));
+    onOpenGesture(button, () => options.onOpen?.(item.id));
     entry.append(button);
     return entry;
   };

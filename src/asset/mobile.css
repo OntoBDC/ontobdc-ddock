@@ -1,6 +1,27 @@
 @media (max-width: 768px) {
+  /* What names a thing for the machine (ids, IRIs) is left out of the cards of the answers: there is no room for it on a phone. */
+  .assistant-card-field[data-technical] { display: none; }
+
+  /* The entities of a group are a card for each, one under the other, instead of a table to scroll sideways. What is in the card is what
+     the facade says (data-listing of the cell): its title, which heads it, and its summary. Until the facade is known the table is drawn whole. */
+  .entity-table, .entity-table tbody { display: block; width: 100%; min-width: 0; }
+  .entity-table thead { display: none; }
+  .entity-table tr { display: flex; flex-direction: column; gap: 10px; margin: 10px 12px; padding: 12px; background: var(--surface-message); border: 1px solid var(--border-subtle); border-radius: 10px; }
+  .entity-table td { display: block; min-width: 0; max-width: none; padding: 0; border: 0; }
+  .entity-table td::before { content: attr(data-label); display: block; margin-bottom: 2px; color: var(--text-muted); font-size: 11px; font-weight: 600; letter-spacing: .03em; text-transform: uppercase; }
+  .entity-table td .cell { -webkit-line-clamp: 6; line-clamp: 6; font-size: 14px; }
+  .entity-table td.entity-empty { display: none; }
+  .entity-table[data-listing] td:not([data-listing]) { display: none; }
+  .entity-table td[data-listing="title"] { order: -1; color: var(--text-strong); font-size: 15px; font-weight: 600; }
+  .entity-table td[data-listing="title"]::before { display: none; }
+  .entity-table td[data-listing="title"] .cell { -webkit-line-clamp: 3; line-clamp: 3; font-size: 15px; }
+  /* A card the facade gives no title is headed by the name of the entity. */
+  .entity-table[data-listing] tr:not(:has(td[data-listing="title"]))::before { content: attr(data-name); order: -1; color: var(--text-strong); font-size: 15px; font-weight: 600; overflow-wrap: anywhere; }
+
   .titlebar {
     gap: 8px;
+    /* Above the drawer of the menu (30): what opens from the bar, as the menu of the languages, is over the drawer. */
+    z-index: 40;
   }
 
   .assistant-title {
@@ -23,20 +44,110 @@
 
   .workspace {
     grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: minmax(0, 1fr) auto;
+    grid-template-rows: minmax(0, 1fr) auto auto;
     grid-template-areas:
       "llm"
-      "ad";
+      "ad"
+      "input";
     row-gap: 10px;
   }
 
-  .activitybar,
-  .explorer-pane,
   .surface-pane,
   .terminal-pane,
   .splitter {
     display: none;
   }
+
+  .message-box { grid-area: input; }
+  .message-input { min-height: 74px; font-size: 16px; }
+
+  .menu-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: var(--text);
+    cursor: pointer;
+  }
+  .menu-button svg { width: 22px; height: 22px; }
+
+  /* The form of an entity: the label over its value, as there is no room for two columns, and nothing wider than the screen. */
+  .entity-viewer { padding: 16px 12px; }
+  .entity-title { font-size: 18px; overflow-wrap: anywhere; }
+  .entity-fields { grid-template-columns: minmax(0, 1fr); gap: 2px 0; }
+  .entity-fields dt { margin-top: 10px; }
+  .entity-fields dd { min-width: 0; }
+  .entity-editor, .entity-geometry-editor { max-width: 100%; }
+  .entity-aside { float: none; width: auto; margin: 16px 0 0; }
+
+  /* The menu is a drawer over the assistant: the icons on top and, below them, the views they show. */
+  .workspace { position: relative; }
+  .activitybar,
+  .explorer-pane {
+    display: none;
+    position: absolute;
+    left: 0;
+    right: 0;
+    z-index: 30;
+    background: var(--background);
+  }
+  .activitybar {
+    top: 0;
+    flex-direction: row;
+    gap: 4px;
+    padding: 4px;
+    border-bottom: 1px solid var(--border);
+    /* More buttons than the screen holds: the bar scrolls, and the arrows say so. */
+    overflow-x: auto;
+    scrollbar-width: none;
+  }
+  .activitybar::-webkit-scrollbar { display: none; }
+  .activitybar-arrow {
+    display: none;
+    position: absolute;
+    top: 0;
+    width: 28px;
+    height: 48px;
+    padding: 0;
+    border: 0;
+    align-items: center;
+    justify-content: center;
+    color: var(--text-strong);
+    cursor: pointer;
+    z-index: 31;
+  }
+  .activitybar-arrow svg { width: 20px; height: 20px; }
+  .activitybar-arrow[data-direction="left"] { left: 0; background: linear-gradient(to right, var(--background) 55%, transparent); }
+  .activitybar-arrow[data-direction="right"] { right: 0; background: linear-gradient(to left, var(--background) 55%, transparent); }
+  .shell.menu-open .activitybar-arrow:not([hidden]) { display: flex; }
+  .activity {
+    display: inline-flex;
+    flex: 0 0 auto;
+    align-items: center;
+    justify-content: center;
+    width: 40px;
+    height: 40px;
+    padding: 0;
+    border: 0;
+    border-bottom: 2px solid transparent;
+    background: transparent;
+    color: var(--text-muted);
+    cursor: pointer;
+  }
+  .activity svg { width: 24px; height: 24px; }
+  .activity:disabled { color: var(--text-disabled); cursor: default; }
+  .activity.active { color: var(--text-strong); border-bottom-color: var(--text-strong); }
+  .explorer-pane {
+    top: 49px;
+    bottom: 0;
+    overflow: hidden;
+  }
+  .shell.menu-open .activitybar { display: flex; }
+  .shell.menu-open .explorer-pane { display: flex; }
 
   .llm-pane {
     grid-area: llm;

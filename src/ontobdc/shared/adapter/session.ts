@@ -15,6 +15,9 @@ export class Session {
     eventBus.subscribe('presentation.user.login.succeeded', ({ payload }) => {
       this.name = profileName(payload?.profile);
     });
+    eventBus.subscribe('presentation.user.logout.succeeded', () => {
+      this.name = undefined;
+    });
   }
 
   static getInstance(): Session {

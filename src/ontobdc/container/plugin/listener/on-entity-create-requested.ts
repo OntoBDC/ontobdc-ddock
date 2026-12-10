@@ -1,5 +1,6 @@
 import { quoted, requestCommand } from '@/ontobdc/shared/adapter/command-request';
 import { createdTypeOf } from '@/ontobdc/shared/adapter/entity-group-type';
+import { afterEntityCreated } from '@/ontobdc/shared/adapter/entity-created';
 import { deliverCreated } from '@/ontobdc/shared/adapter/entity-references';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
@@ -65,26 +66,16 @@ export class OnEntityCreateRequested {
       const id = content && typeof content === 'object' && !Array.isArray(content) && typeof content.global_id === 'string' ? content.global_id : '';
       if (!id) throw new Error('The command did not answer the global id of the new entity.');
 
-      eventBus.publish('presentation.entity.created', SOURCE, { group, id });
-      EntityRepository.getInstance().expect(id);
       // An entity made to be chosen in the field of another one goes there, and the tab of that one comes back;
       // any other opens in read mode in place of the form.
       // The name an entity is chosen by: the one given, else the one its facade gives every instance (a 5W2H is called 5W2H).
       const given = EntityRepository.getInstance().facadeOf(group)?.fields.find((field) => ['title', 'name'].includes(field.identifier) && field.default_value)?.default_value;
       const name = values.name || values.title || given || id;
       const back = deliverCreated(group, id, name);
-      if (back) {
-        eventBus.publish('presentation.main.panel.open.requested', SOURCE, { container: 'surface', id: back, component: back.startsWith('entity-new:') ? 'entity_new' : 'entity', title: '' });
-      } else {
-        eventBus.publish('presentation.main.panel.open.requested', SOURCE, {
-          container: 'surface',
-          id: `entity:${id}`,
-          component: 'entity',
-          title: name,
-        });
-      }
+      afterEntityCreated(SOURCE, group, id, back
+        ? { id: back, component: back.startsWith('entity-new:') ? 'entity_new' : 'entity', title: '' }
+        : { id: `entity:${id}`, component: 'entity', title: name });
       eventBus.publish('presentation.main.panel.close.requested', SOURCE, { container: 'surface', id: `entity-new:${group}` });
-      eventBus.publish('presentation.main.command.requested', SOURCE, { requestId: crypto.randomUUID(), command: CONTAINER_ENTITY_COMMAND });
     } catch (error) {
       eventBus.publish('presentation.entity.create.failed', SOURCE, { group, message: error instanceof Error ? error.message : String(error) });
     }

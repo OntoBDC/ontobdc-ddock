@@ -7,8 +7,8 @@ type MenuModule = { default?: MenuEntry };
 
 /** Discover every <module>/plugin/menu file without executing it yet. */
 const menuImports = import.meta.glob<MenuModule>([
-  '@/addon/*/plugin/menu/*.ts',
-  '!@/addon/*/plugin/menu/*.d.ts',
+  '@/addon/*/ddock/plugin/menu/*.ts',
+  '!@/addon/*/ddock/plugin/menu/*.d.ts',
 ]);
 
 /** The panels mounted by the previous layout; the shell is rebuilt, so they are disposed first. */

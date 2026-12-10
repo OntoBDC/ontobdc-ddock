@@ -1,3 +1,5 @@
+import { isMobile } from '@/ontobdc/shared/adapter/viewport';
+
 /**
  * One entry of a ⋯ menu; a `disabledReason` disables it and says why, under its label.
  * An entry with `children` is a branch: it runs nothing itself, and a click expands
@@ -16,8 +18,11 @@ export type MenuAction = {
 };
 
 export type MoreMenu = {
-  /** Opens the menu under `anchor`, closing any other the same instance has open. */
-  show(anchor: HTMLElement, actions: MenuAction[]): void;
+  /**
+   * Opens the menu under `anchor`, closing any other the same instance has open. With `above` it opens over the anchor instead,
+   * for an anchor at the foot of the screen; in either case it goes to the other side when there is no room on the one asked for.
+   */
+  show(anchor: HTMLElement, actions: MenuAction[], placement?: { above: boolean }): void;
   close(): void;
   isOpen(): boolean;
 };
@@ -36,7 +41,7 @@ export function createMoreMenu(): MoreMenu {
     open = null;
   };
 
-  const show = (anchor: HTMLElement, actions: MenuAction[]): void => {
+  const show = (anchor: HTMLElement, actions: MenuAction[], placement: { above: boolean } = { above: false }): void => {
     close();
     const menu = document.createElement('div');
     menu.className = 'tree-more-menu';
@@ -101,8 +106,24 @@ export function createMoreMenu(): MoreMenu {
     for (const act of actions) addRow(act, 0);
     document.body.appendChild(menu);
     const rect = anchor.getBoundingClientRect();
-    menu.style.top = `${rect.bottom + window.scrollY + 2}px`;
-    menu.style.left = `${rect.left + window.scrollX}px`;
+    const margin = 8;
+    const width = document.documentElement.clientWidth;
+    const height = document.documentElement.clientHeight;
+    // Under the anchor, or over it when that is asked for or there is no room below, and on the other side when there is no room on that one.
+    const below = rect.bottom + 2;
+    const above = rect.top - menu.offsetHeight - 2;
+    const fitsBelow = below + menu.offsetHeight + margin <= height;
+    const fitsAbove = above >= margin;
+    const top = placement.above ? (fitsAbove ? above : below) : (fitsBelow ? below : Math.max(margin, above));
+    menu.style.top = `${top + window.scrollY}px`;
+    if (isMobile()) {
+      // On a phone the menu opens in the middle of the screen, across, and stays inside it.
+      menu.style.left = `${Math.max(margin, (width - menu.offsetWidth) / 2) + window.scrollX}px`;
+      menu.style.maxWidth = `${width - 2 * margin}px`;
+    } else {
+      // Aligned with the anchor, and not past the right edge of the screen.
+      menu.style.left = `${Math.max(margin, Math.min(rect.left, width - menu.offsetWidth - margin)) + window.scrollX}px`;
+    }
     const onDocClick = (e: MouseEvent): void => {
       if (!(e.target instanceof Node)) return;
       if (menu.contains(e.target) || anchor.contains(e.target)) return;

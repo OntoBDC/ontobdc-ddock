@@ -11,7 +11,7 @@ type CapabilityModule = Record<string, unknown>;
 /** Discover the capabilities of this folder and of the addons, without executing them yet. */
 const capabilityImports = import.meta.glob<CapabilityModule>([
   './*.ts',
-  '@/addon/*/plugin/capability/transformation/*.ts',
+  '@/addon/*/ddock/plugin/capability/transformation/*.ts',
 ]);
 
 /**

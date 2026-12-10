@@ -1,9 +1,11 @@
 import { listSkeleton } from '@/ontobdc/shared/adapter/command-pending';
+import { entityActions } from '@/ontobdc/shared/adapter/entity-actions';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { documentPath } from '@/ontobdc/shared/adapter/document-iri';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
-import { clearPending, markPending } from '@/ontobdc/shared/adapter/facade-labels';
+import { clearPending, markPending, nameIn } from '@/ontobdc/shared/adapter/facade-labels';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
+import { fieldKey } from '@/ontobdc/shared/adapter/entity-field-key';
 import type { EntityField } from '@/ontobdc/shared/domain/model/entity';
 import type { MessageKey } from '@/ontobdc/shared/plugin/i18n';
 import { applyTranslations, getLocale, onLocaleChange, translate } from '@/ontobdc/shared/plugin/i18n';
@@ -84,10 +86,27 @@ export default function makeEntity({ id }: { id: string }): Mountable {
     button.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${icon}</svg>`;
     return { button, label };
   });
+  // The buttons of the addons come before the ones of the core, and are on the bar of the entities their action applies to.
+  const addonButtons = entityActions().map((action) => {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = `entity-action ${action.id}`;
+    button.dataset.action = action.id;
+    button.hidden = true;
+    button.innerHTML = `<svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${action.icon}</svg>`;
+    button.addEventListener('click', () => {
+      eventBus.publish('presentation.entity.action.requested', SOURCE, { action: action.id, id: globalId });
+    });
+    return { action, button };
+  });
+  buttons.unshift(...addonButtons.map(({ action, button }) => ({ button, label: action.label })));
   actions.append(...buttons.map(({ button }) => button));
   actions.querySelector('button[data-action="refresh"]')?.addEventListener('click', () => {
     eventBus.publish('presentation.entity.refresh.requested', SOURCE, { id: globalId });
   });
+
+  // The titles of the blocks of the fields that are open: the others are closed.
+  const openGroups = new Set<string>();
 
   const render = (): void => {
     for (const { button, label } of buttons) {
@@ -105,6 +124,7 @@ export default function makeEntity({ id }: { id: string }): Mountable {
     const repository = EntityRepository.getInstance();
     const found = repository.find(globalId);
     actions.hidden = !found;
+    for (const { action, button } of addonButtons) button.hidden = !found || !action.applies(found);
     // An entity the lists do not have yet is not missing: they are still being read.
     if (!found && (!repository.isLoaded() || repository.isExpected(globalId)) && !readFailed) {
       root.dataset.state = 'loading';
@@ -138,37 +158,76 @@ export default function makeEntity({ id }: { id: string }): Mountable {
     dataset.textContent = translate('entity.viewer.dataset', { dataset: group.title });
     header.append(title, dataset);
 
-    const fields = document.createElement('dl');
-    fields.className = 'entity-fields';
-    for (const field of item.fields) {
-      // Stable across locale changes and renders; unique across entity tabs.
-      const fieldId = `entity-field:${encodeURIComponent(globalId)}:${encodeURIComponent(field.name)}`;
-      const term = document.createElement('dt');
-      term.id = `${fieldId}:label`;
-      term.textContent = fieldLabel(field, getLocale());
-      term.title = field.name;
-      term.dataset.field = field.name;
-      const detail = document.createElement('dd');
-      detail.id = `${fieldId}:value`;
-      detail.setAttribute('aria-labelledby', term.id);
-      if (field.values.length === 0) {
-        detail.className = 'entity-empty';
-        detail.textContent = '—';
-      } else if (field.values.length === 1) {
-        detail.textContent = field.values[0];
-      } else {
-        const list = document.createElement('ul');
-        for (const value of field.values) {
-          const entry = document.createElement('li');
-          entry.textContent = value;
-          list.append(entry);
+    // A field of a group goes in the block of the group, under its title; the others are the block with no title.
+    const drawFields = (list: EntityField[]): HTMLDListElement => {
+      const fields = document.createElement('dl');
+      fields.className = 'entity-fields';
+      for (const field of list) {
+        // What names the field in the tab: its name, and its group when it has one, as two groups may have a field of one name.
+        const key = fieldKey(field);
+        // Stable across locale changes and renders; unique across entity tabs.
+        const fieldId = `entity-field:${encodeURIComponent(globalId)}:${encodeURIComponent(key)}`;
+        const term = document.createElement('dt');
+        term.id = `${fieldId}:label`;
+        term.textContent = fieldLabel(field, getLocale());
+        term.title = key;
+        term.dataset.field = key;
+        // A field the entity says is editable is edited as the datatype it gives, whatever the facade declares.
+        if (field.editable) {
+          term.dataset.editable = 'true';
+          term.dataset.datatype = field.datatype ?? '';
+          if (field.options?.length) term.dataset.options = JSON.stringify(field.options);
         }
-        detail.append(list);
+        const detail = document.createElement('dd');
+        detail.id = `${fieldId}:value`;
+        detail.setAttribute('aria-labelledby', term.id);
+        if (field.values.length === 0) {
+          detail.className = 'entity-empty';
+          detail.textContent = '-';
+        } else if (field.values.length === 1 && /^(true|false)$/i.test(field.values[0])) {
+          // A yes or no is a check box, checked for yes, as the editor draws it, and not the word the data source keeps.
+          const mark = document.createElement('input');
+          mark.type = 'checkbox';
+          mark.className = 'entity-boolean';
+          mark.disabled = true;
+          mark.checked = field.values[0].toLowerCase() === 'true';
+          mark.setAttribute('aria-label', field.values[0]);
+          detail.append(mark);
+        } else if (field.values.length === 1) {
+          detail.textContent = field.values[0];
+        } else {
+          const values = document.createElement('ul');
+          for (const value of field.values) {
+            const entry = document.createElement('li');
+            entry.textContent = value;
+            values.append(entry);
+          }
+          detail.append(values);
+        }
+        fields.append(term, detail);
       }
-      fields.append(term, detail);
-    }
+      return fields;
+    };
+    const fields = drawFields(item.fields.filter((field) => !field.group));
+    const blocks = [...new Set(item.fields.flatMap((field) => (field.group ? [field.group] : [])))].map((title) => {
+      // A set is a block that opens and closes, closed until the person opens it; which are open is kept when the tab is drawn again.
+      const block = document.createElement('details');
+      block.className = 'entity-group';
+      block.open = openGroups.has(title);
+      block.addEventListener('toggle', () => {
+        if (block.open) openGroups.add(title);
+        else openGroups.delete(title);
+      });
+      const heading = document.createElement('summary');
+      heading.className = 'entity-group-title';
+      // The set is a technical name, so the translated title carries the name of IFC beside it.
+      const translated = nameIn(item.fields.find((field) => field.group === title)?.groupLabels, getLocale());
+      heading.textContent = translated ? `${translated} (${title})` : title;
+      block.append(heading, drawFields(item.fields.filter((field) => field.group === title)));
+      return block;
+    });
 
-    root.replaceChildren(actions, header, fields);
+    root.replaceChildren(actions, header, fields, ...blocks);
     applyTranslations(root);
     // The first time, and when the person asks to read it again, the fields that are likely to change
     // wait behind a skeleton: the facade setup, or the answer, takes them off.
@@ -195,6 +254,8 @@ export default function makeEntity({ id }: { id: string }): Mountable {
   const unsubscribers = [
     // The lists were read again: the entity is what the CLI answered last.
     eventBus.subscribe('presentation.container.entities.found', render),
+    // An addon knows something new that decides which of its buttons are on the bar.
+    eventBus.subscribe('presentation.entity.actions.changed', render),
     // One entity was read again, maybe this one.
     eventBus.subscribe('presentation.container.entity.found', render),
     // The lists could not be read: what is not there is missing.

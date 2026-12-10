@@ -6,6 +6,8 @@ export type VisualizationContext = {
   accepts: { mime_types: string[]; extensions: string[] };
   /** The global id of the entity the field is of, for a visualization that changes it. */
   entityId?: string;
+  /** The DOM id of the tab the entity is in, for a visualization that asks for an entity to be made: the tab to go back to. */
+  panelId?: string;
 };
 
 export type VisualizationResult = {

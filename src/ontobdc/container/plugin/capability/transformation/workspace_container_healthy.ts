@@ -8,9 +8,12 @@ export class WorkspaceContainerHealthyCapability {
     description: 'Run ontobdc container --refresh on the container of the workspace.',
   };
 
-  /** Always false: the refresh runs every time. */
-  async isSatisfied(): Promise<boolean> {
-    return false;
+  /**
+   * A container that was attached is refreshed: the attach runs the whole refresh, with the config of the application.
+   * One that was just made has not been refreshed yet.
+   */
+  async isSatisfied(context: CapabilityContext): Promise<boolean> {
+    return new StorageRoot(context).containerFolder() !== undefined;
   }
 
   async execute(context: CapabilityContext): Promise<void> {

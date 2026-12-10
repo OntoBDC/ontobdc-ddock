@@ -1,15 +1,17 @@
 import type { AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { runFeatureMessageQuery, waitForPythonReady } from '@/ontobdc/shared/adapter/command';
+import { Config } from '@/ontobdc/shared/adapter/config';
 import { getLocale } from '@/ontobdc/shared/plugin/i18n';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 import type {
   PythonFeatureDevice,
   PythonFeatureEnvironment,
 } from '@/ontobdc/shared/domain/model/python-command';
+import { isMobile } from '@/ontobdc/shared/adapter/viewport';
 
 const LAYOUT_LOADED = 'presentation.main.layout.loaded';
-const MOBILE_VIEWPORT = '(max-width: 768px)';
+
 
 export class OnLayoutLoaded {
   static readonly METADATA: ListenerMetadata = {
@@ -30,19 +32,22 @@ export class OnLayoutLoaded {
 
   /** Asks brasidatacenter's feature ontology for the welcome message and posts it to the assistant. */
   async run(): Promise<void> {
-    const device: PythonFeatureDevice = window.matchMedia(MOBILE_VIEWPORT).matches ? 'Mobile' : 'Desktop';
+    const device: PythonFeatureDevice = isMobile() ? 'Mobile' : 'Desktop';
     const environment: PythonFeatureEnvironment = 'Browser';
 
     await waitForPythonReady();
-    const { text } = await runFeatureMessageQuery(
+    const language = getLocale();
+    const { messages } = await runFeatureMessageQuery(
       OnLayoutLoaded.METADATA.id,
       LAYOUT_LOADED,
       device,
       environment,
-      getLocale(),
+      language,
+      // What the application is called is the word of its brand, `lang.applicationWelcome` of the config.
+      { applicationWelcome: Config.lang('applicationWelcome', language) },
     );
-    if (text === null) return;
+    if (messages === null) return;
 
-    eventBus.publish('presentation.assistant.message.sent', OnLayoutLoaded.METADATA.id, { text });
+    for (const message of messages) eventBus.publish('presentation.assistant.reply.requested', OnLayoutLoaded.METADATA.id, { text: message.text, options: message.options });
   }
 }

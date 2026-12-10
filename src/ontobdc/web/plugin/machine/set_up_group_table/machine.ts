@@ -34,7 +34,7 @@ const stateOf = (constant: string): SetUpGroupTableStateValue => {
 export class SetUpGroupTableMachine implements SetUpGroupTableHandlerPort {
   static readonly NAME = 'set_up_group_table';
   static readonly CAPABILITY_ID_PREFIX = 'org.ontobdc.web.plugin.capability.transformation.target.';
-  static readonly FINAL_STATE = SetUpGroupTableState.TABLE_SUBCLASSES_RESOLVED;
+  static readonly FINAL_STATE = SetUpGroupTableState.TABLE_LISTING_RESOLVED;
 
   private active: SetUpGroupTableStateValue = SetUpGroupTableState.UNDEFINED;
 

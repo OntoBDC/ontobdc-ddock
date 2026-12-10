@@ -9,8 +9,8 @@ type Package = { name: string; label: string; version: string | null };
  * runtime of the application, and closes it again; it also closes on a click anywhere else
  * and on Escape. Opening it publishes `presentation.main.about.requested`, and
  * the versions arrive in `presentation.main.about.found`: until they do, the menu
- * says it is looking them up. The button only shows and reports; what the request
- * means is up to the listeners.
+ * says it is looking them up, and when they cannot be looked up (`presentation.main.about.failed`)
+ * it says why. The button only shows and reports; what the request means is up to the listeners.
  */
 export function createAboutButton(): HTMLElement {
   const wrapper = document.createElement('div');
@@ -30,11 +30,14 @@ export function createAboutButton(): HTMLElement {
   wrapper.append(button, menu);
 
   let packages: Package[] | null = null;
+  let failure: string | null = null;
   const draw = (): void => {
     const title = document.createElement('div');
     title.className = 'about-menu-title';
     title.textContent = translate('about.title');
-    const rows = packages === null
+    const rows = failure !== null
+      ? [Object.assign(document.createElement('div'), { className: 'about-menu-row about-menu-failed', textContent: `${translate('about.failed')} ${failure}` })]
+      : packages === null
       ? [Object.assign(document.createElement('div'), { className: 'about-menu-row about-menu-loading', textContent: translate('about.loading') })]
       : packages.map((entry) => {
         const row = document.createElement('div');
@@ -62,12 +65,21 @@ export function createAboutButton(): HTMLElement {
     if (!menu.hidden) return close();
     menu.hidden = false;
     button.setAttribute('aria-expanded', 'true');
+    // Asked afresh: what failed the last time is not the answer of this one.
+    failure = null;
+    draw();
     eventBus.publish('presentation.main.about.requested', 'about-button');
   });
   document.addEventListener('click', (event) => { if (!menu.hidden && !wrapper.contains(event.target as Node)) close(); });
   document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !menu.hidden) { close(); button.focus(); } });
   eventBus.subscribe('presentation.main.about.found', ({ payload }) => {
     packages = payload?.packages ?? [];
+    failure = null;
+    draw();
+  });
+  eventBus.subscribe('presentation.main.about.failed', ({ payload }) => {
+    if (!payload) throw new Error('The event that says the versions could not be looked up carries no reason.');
+    failure = payload.message;
     draw();
   });
   onLocaleChange(draw);

@@ -11,9 +11,11 @@ dDock is the **generic interface layer**. OntoBDC provides the underlying contai
 - **Document explorer:** navigate files, open previews, upload, rename, delete, and relate documents where the relevant operations are available.
 - **Semantic information:** browse entity groups, inspect and edit entities through OntoBDC facades, and work with linked information rather than duplicating it in a separate application database.
 - **Document viewers:** built-in panels for PDF, DOCX, XLSX, CSV, Markdown, HTML, text, and image formats, including HEIC.
-- **Annotations and comments:** work with contextual notes and comment threads; the repository includes an annotations add-on.
+- **Assistant:** type a request in plain words ("list my tasks", "how much space does this use") and the assistant picks the matching OntoBDC command from a closed set described by an ontology, runs it and shows the result. The matching runs in the browser with a small multilingual model; nothing leaves the machine.
+- **Annotations and comments:** work with contextual notes and comment threads, through the annotations add-on.
 - **History and tags:** access the available history/calendar and tag views for container information.
 - **Productivity add-on:** panels for tasks, goals, milestones, and related views.
+- **Phone layout:** on a small screen, lists of entities become vertical cards that show a title and a summary, as each entity's facade declares.
 - **Integrated terminal:** execute supported OntoBDC commands through an in-browser Pyodide runtime, with a command queue and event/debug panels.
 - **Configurable interface:** dockable panels, light/dark themes, and English, Brazilian Portuguese, and Spanish translations.
 
@@ -43,7 +45,7 @@ Remote connectivity is a separate path and uses the service URLs configured in `
 
 ## Getting started
 
-Open **http://localhost:5173**.
+Open **http://localhost:5172**.
 
 The initial startup prepares the local Pyodide distribution and Python wheels, so it needs network access and may download substantial assets. When building wheels from local Python source packages, Python 3 and the corresponding build tooling are also required.
 
@@ -56,9 +58,24 @@ The initial startup prepares the local Pyodide distribution and Python wheels, s
 
 For remote containers, sign in and use **Connect**; availability depends on the configured server.
 
+## The assistant
+
+What the assistant can do is data: interpretations, parameters and greetings are described in the usage ontology of [`brasidatacenter`](https://github.com/EliasMPJunior/brasidatacenter) (`ontology/tool/ontobdc/usage`), and the commands they refer to are listed in its generated `core/commands.ttl`. To teach the assistant a new request, add an interpretation with example utterances; no application code changes. The words for the container (project, case file, and so on, with their articles) come from the `lang.containerKind.<language>` entries of the configuration.
+
+## Where the commands run
+
+`override.runtime` in `src/asset/config.yaml` says where the commands run. The key is required and has no default: the application does not start without it. A system whose `system.obdc` declares an `override` has it copied whole over the one of the core by `ontobdc view ddock --update`, so that `override` has to say its `runtime` too.
+
+| `runtime` | The commands run | The browser downloads |
+| --- | --- | --- |
+| `browser` (the core config) | In Pyodide, in a Web Worker; and at the server, in the projects the person opens after logging in | Pyodide, the wheels and, at the first message to the assistant, the model that reads it |
+| `server` | At the server (`server.url`, a [brasiBIM](https://github.com/EliasMPJunior/brasibim) server), in a project of it: the person logs in and opens one | None of them: `npm run dev` and `npm run build` skip the Python and the model vendoring |
+
+With `server` the application asks the server for what the Python of the browser answers by itself: the messages of the ontology (`POST /messages`, open to anyone, because the application says its first message before the login) and the versions of the packages (`GET /versions`, after the login). A message to the assistant goes to the server (`POST /assistant/<project>`, in a project that is open), which understands it. There is no folder of this computer to open or create, and a command with no project open is refused with the reason. The `brasibim` addon has to be in `override.command`: it is the one that answers the commands at the server.
+
 ## Python runtime and dependency management
 
-The application runs OntoBDC Python functionality in the browser through **Pyodide**, not through a Python process on the web server.
+When the commands run in the browser (`override.runtime: browser`), the application runs OntoBDC Python functionality through **Pyodide**, not through a Python process on the web server.
 
 - `src/python/manifest.json` specifies the Pyodide version, required packages, wheel versions, and local package sources.
 - `src/scripts/vendor-python.mjs` prepares the runtime and wheels in `src/public/python/`.
@@ -74,9 +91,6 @@ The first vendoring run requires downloads. Working with local containers does n
 ontobdc-ddock/
 ├── docker/                     Dockerfile and Compose configurations
 ├── src/
-│   ├── addon/                  Optional application add-ons
-│   │   ├── annotations/
-│   │   └── productivity/
 │   ├── asset/                  Shared styles, images, configuration
 │   ├── ontobdc/
 │   │   ├── container/          Container workflows and panels
@@ -104,22 +118,19 @@ Run these commands from `src/`:
 | `npm run dev` | Start Vite with Python assets prepared |
 | `npm run build` | Type-check and build the web application |
 | `npm run preview` | Serve a built application locally |
-| `npm run python:vendor` | Prepare Pyodide and wheels |
+| `npm run python:vendor` | Prepare Pyodide and wheels (nothing when `override.runtime` is `server`) |
 | `npm run test:unit` | Run TypeScript unit tests |
-| `npm run test:e2e` | Run Playwright end-to-end tests |
-| `npm run test` | Run both test suites |
+| `npm run test` | Run the unit test suite |
 | `npm run check:arch` | Check architectural dependencies |
 | `npm run test:python:container` | Run the Python/container inspection test script |
-
-Playwright browsers must be installed to run the end-to-end suite.
 
 ## Extending dDock
 
 dDock is designed as a generic host for container-oriented capabilities. New behavior should be introduced through the existing **plugin, event, capability, and statechart** conventions rather than by embedding domain-specific logic into the core shell.
 
-Existing examples are available in `src/addon/annotations/` and `src/addon/productivity/`. Refer to the current plugin loaders and event contracts under `src/ontobdc/` when adding panels, listeners, or workflows.
+Add-ons live in [`ontobdc-ddock-addon`](https://github.com/EliasMPJunior/ontobdc-ddock-addon) (annotations, productivity, social and brasiBIM) and are installed into the application by the `ontobdc view ddock --install` and `--update` commands of `ontobdc-view`. Refer to the current plugin loaders and event contracts under `src/ontobdc/` when adding panels, listeners, or workflows.
 
-The separate OntoBDC CLI also provides a `ddock --install` workflow that composes a dDock application from a `system.obdc` descriptor and additional packages. That workflow belongs to OntoBDC and requires an accessible source repository; it is not necessary for running this source checkout.
+The `ontobdc-view` package provides the `ontobdc view ddock --install [github-address]` workflow, which composes a dDock application from a `system.obdc` descriptor and additional packages. It requires an accessible source repository; it is not necessary for running this source checkout. `ontobdc view ddock --update` downloads the application and its packages again and rebuilds it.
 
 ## Browser and security notes
 

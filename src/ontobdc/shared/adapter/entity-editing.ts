@@ -3,6 +3,7 @@ import { forgetListEditors } from '@/ontobdc/shared/adapter/list-editors';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { editorFor } from '@/ontobdc/shared/adapter/editor_by_datatype';
 import type { Editor } from '@/ontobdc/shared/adapter/editor/editor';
+import { fieldKey } from '@/ontobdc/shared/adapter/entity-field-key';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { nameIn } from '@/ontobdc/shared/adapter/facade-labels';
 import { getLocale, onLocaleChange, translate } from '@/ontobdc/shared/plugin/i18n';
@@ -12,7 +13,7 @@ const SOURCE = 'entity_editing';
 /** The tab of an entity, by the id the panel gives itself. */
 export const panelOf = (id: string): HTMLElement | null => document.getElementById(`entity-panel:${encodeURIComponent(id)}`);
 
-type Session = { end(): void };
+type Session = { end(): void; save(): void };
 /** The editing in progress, by entity id: a tab is edited once at a time. */
 const sessions = new Map<string, Session>();
 
@@ -50,7 +51,7 @@ export async function startEditing(id: string): Promise<void> {
     const name = term.dataset.field ?? '';
     const detail = term.nextElementSibling as HTMLElement | null;
     if (!detail) continue;
-    const initial = item.fields.find((field) => field.name === name)?.values[0] ?? '';
+    const initial = item.fields.find((field) => fieldKey(field) === name)?.values[0] ?? '';
     const options = term.dataset.options ? (JSON.parse(term.dataset.options) as string[]) : undefined;
     const optionLabels = term.dataset.optionLabels
       ? Object.fromEntries(Object.entries(JSON.parse(term.dataset.optionLabels) as Record<string, Record<string, string>>)
@@ -140,9 +141,27 @@ export async function startEditing(id: string): Promise<void> {
   remove.disabled = true;
   discard.disabled = false;
   save.disabled = true;
-  sessions.set(id, { end: restore });
+  sessions.set(id, {
+    end: restore,
+    save: () => {
+      if (save.disabled) throw new Error(`The entity ${id} has nothing to save, or what was changed is not valid.`);
+      onSave();
+    },
+  });
   refresh();
   [...editors.values()][0]?.editor.element.focus();
+}
+
+/**
+ * Saves what was changed in the editing of an entity, as the Save button of its tab does.
+ *
+ * Raises:
+ *   Error: the entity is not being edited, nothing was changed, or what was changed is not valid.
+ */
+export function saveEditing(id: string): void {
+  const session = sessions.get(id);
+  if (!session) throw new Error(`The entity ${id} is not being edited.`);
+  session.save();
 }
 
 /** Ends the editing of an entity, discarding what was typed. Nothing happens if it is not being edited. */

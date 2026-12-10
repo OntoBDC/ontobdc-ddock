@@ -7,5 +7,9 @@ export default function booleanEditor({ value, label }: EditorOptions): Editor {
   control.className = 'entity-editor';
   control.checked = value.trim().toLowerCase() === 'true' || value.trim() === '1';
   control.setAttribute('aria-label', label);
-  return controlEditor(control, () => (control.checked ? 'true' : 'false'), () => true);
+  // A value that was none stays none until the box is touched: an unchecked box is no more `false` than it is none, and the
+  // fields the data source has no value for would all be saved as `false` otherwise.
+  let touched = false;
+  control.addEventListener('change', () => { touched = true; });
+  return controlEditor(control, () => (!touched && value.trim() === '' ? '' : control.checked ? 'true' : 'false'), () => true);
 }

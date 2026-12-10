@@ -1,4 +1,5 @@
 import { en, type MessageKey as CoreMessageKey, type Messages } from './locale/en';
+import { containerKindForms } from '@/ontobdc/shared/adapter/container-kind';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 
 /** Locale codes come from the translation file names, such as pt-BR.ts. */
@@ -32,7 +33,7 @@ const dictionaries: Record<Locale, Partial<Messages>> = Object.fromEntries(
 );
 
 /** The locale files of the addons, discovered like the ones above; a locale an addon has and the core does not is not offered. */
-const addonLocaleMessages = import.meta.glob<Record<string, string>>('@/addon/*/plugin/i18n/locale/*.ts', {
+const addonLocaleMessages = import.meta.glob<Record<string, string>>('@/addon/*/ddock/plugin/i18n/locale/*.ts', {
   eager: true,
   import: 'default',
 });
@@ -94,11 +95,16 @@ function messageOf(locale: Locale, key: MessageKey): string | undefined {
   return core[key] ?? addonDictionaries[locale]?.[key];
 }
 
+/** A placeholder that names the container, with or without its article: `{kind}`, `{the_kind}`, `{of_the_kind}`, `{KIND}`, `{o}`. */
+const KIND_PLACEHOLDER = /\{(?:\w*kind\w*|KIND|o)\}/i;
+
 export function translate(key: MessageKey, params?: Record<string, string | number>): string {
   const template = messageOf(current, key) ?? messageOf(DEFAULT_LOCALE, key) ?? key;
-  if (!params) return template;
+  // What the container is called is not asked at each call: a message that names it gets the forms of the brand.
+  const all: Record<string, string | number> = KIND_PLACEHOLDER.test(template) ? { ...containerKindForms(current), ...params } : { ...params };
+  if (Object.keys(all).length === 0) return template;
   return template.replace(/\{(\w+)\}/g, (match, name: string) =>
-    name in params ? String(params[name]) : match,
+    name in all ? String(all[name]) : match,
   );
 }
 

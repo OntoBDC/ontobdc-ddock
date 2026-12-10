@@ -2,11 +2,90 @@
 server:
   # The server of Brasidata the person logs in to.
   url: https://api.brasidata.com
+  # The client the application is registered as at the server is `server.client_id`: the application declares it in its
+  # system.obdc, and `ontobdc ddock --update` copies it here. There is no default; the login fails without it.
   # The page where the person logs in; it sends the authorization code back to the application.
   login: https://api.brasidata.com/login
   # Where the authorization code is exchanged for the access token.
   token: https://api.brasidata.com/token
   # Where the profile of the person who logged in is read, with the access token.
   profile: https://api.brasidata.com/profile
+  # The page of the account of the person at the server, which the status bar links to once they are logged in.
+  account: https://api.brasidata.com/admin/
   # The containers of the server; the list is asked with the parameter list=true.
   containers: https://api.brasidata.com/cmd/ontobdc/container
+
+# What a system overrides of the core: its `override` of `system.obdc` is copied here whole by `ontobdc ddock --update`, in place of this
+# one, so a system that has an `override` has to say its `runtime` in it.
+override:
+  # Where the commands run. `browser`: in the Python of the browser, and in the projects of a server when the person logs in. `server`: the
+  # browser has no Python, and every command is asked of the server (`server.url`) in a project of it.
+  runtime: browser
+
+# The assistant.
+assistant:
+  intent:
+    # How close (the cosine, from 0 to 1) a message has to be to a way of asking for a command, or of greeting, to be taken
+    # for it; a message no way comes this close to is not understood. Measured with multilingual-e5-small on the utterances
+    # in pt-BR: the messages that meant a command came from 0.93 up, the ones that meant none (a recipe, a joke, the weather)
+    # up to 0.90.
+    minimumScore: 0.92
+
+# The texts the placeholders of the messages take, by name and then by language: `lang.<name>.<language>`. The
+# application declares the ones that are its own in its system.obdc, and `ontobdc ddock --update` copies them here.
+lang:
+  applicationWelcome:
+    en: to OntoBDC
+    pt-BR: ao OntoBDC
+    es-ES: a OntoBDC
+  # What the application calls a container, with the articles it is used with: a message writes `{kind}` for the word, and `{the_kind}`,
+  # `{a_kind}`, `{of_the_kind}`… for the word with the article it takes there, because the article follows the gender of the word. A
+  # brand that calls it otherwise gives all of them in its own config. `o` is the vowel that ends the words that agree with it:
+  # `abert{o}` is aberto, or aberta for a word of the other gender. A form with a capital (`{The_kind}`) and `{KIND}` come from these.
+  containerKind:
+    en:
+      kind: container
+      kinds: containers
+      the_kind: the container
+      the_kinds: the containers
+      a_kind: a container
+      of_the_kind: of the container
+      in_the_kind: in the container
+      to_the_kind: to the container
+      by_the_kind: by the container
+      no_kind: no container
+      this_kind: this container
+      in_this_kind: in this container
+      o: ""
+    pt-BR:
+      kind: contêiner
+      kinds: contêineres
+      the_kind: o contêiner
+      the_kinds: os contêineres
+      a_kind: um contêiner
+      of_the_kind: do contêiner
+      in_the_kind: no contêiner
+      to_the_kind: ao contêiner
+      by_the_kind: pelo contêiner
+      no_kind: nenhum contêiner
+      this_kind: este contêiner
+      in_this_kind: neste contêiner
+      o: o
+    es-ES:
+      kind: contenedor
+      kinds: contenedores
+      the_kind: el contenedor
+      the_kinds: los contenedores
+      a_kind: un contenedor
+      of_the_kind: del contenedor
+      in_the_kind: en el contenedor
+      to_the_kind: al contenedor
+      by_the_kind: por el contenedor
+      no_kind: ningún contenedor
+      this_kind: este contenedor
+      in_this_kind: en este contenedor
+      o: o
+  accessLocal:
+    en: local
+    pt-BR: local
+    es-ES: local

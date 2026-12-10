@@ -8,6 +8,7 @@ export const SetUpGroupTableState = {
   TABLE_RESOURCE_FIELDS_RESOLVED: 'table_resource_fields_resolved',
   TABLE_MASKS_RESOLVED: 'table_masks_resolved',
   TABLE_SUBCLASSES_RESOLVED: 'table_subclasses_resolved',
+  TABLE_LISTING_RESOLVED: 'table_listing_resolved',
 } as const;
 
 export type SetUpGroupTableStateValue =

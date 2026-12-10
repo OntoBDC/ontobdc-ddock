@@ -18,6 +18,7 @@
 .titlebar .container {
   flex: 1 1 auto;
 }
+.menu-button { display: none; }
 .activity svg { width: 26px; height: 26px; vertical-align: middle; }
 
 .workspace {

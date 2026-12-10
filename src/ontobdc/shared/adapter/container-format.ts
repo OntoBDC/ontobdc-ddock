@@ -237,6 +237,9 @@ function entityFieldsOf(fields: unknown): EntityField[] {
       labels: entityLabelsOf(field.labels),
       editable: field.editable === true,
       ...(field.references_entities === true ? { referencesEntities: true } : {}),
+      ...(typeof field.group === 'string' && field.group ? { group: field.group } : {}),
+      ...(typeof field.datatype === 'string' && field.datatype ? { datatype: field.datatype } : {}),
+      ...(Array.isArray(field.options) && field.options.length > 0 ? { options: field.options.filter((option): option is string => typeof option === 'string') } : {}),
       values: kept.map((index) => unwrapCliText(raw[index] as string)),
       ...(geometries ? { geometries: kept.flatMap((index) => { const geometry = entityGeometryOf(geometries[index]); return geometry ? [geometry] : []; }) } : {}),
     });

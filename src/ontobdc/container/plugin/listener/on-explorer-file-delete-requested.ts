@@ -3,6 +3,7 @@ import { confirmDialog } from '@/ontobdc/shared/adapter/confirm-dialog';
 import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
 import { entryName } from '@/ontobdc/shared/adapter/container-entries';
 import { ContainerFileRepository } from '@/ontobdc/shared/adapter/container-file-repository';
+import { containerOriginOf } from '@/ontobdc/shared/adapter/container-origin';
 import { CONTAINER_REFRESH_COMMAND } from '@/ontobdc/shared/domain/model/container-command';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
@@ -55,7 +56,14 @@ export class OnExplorerFileDeleteRequested {
       });
       if (!confirmed) return;
 
-      await ContainerFileRepository.of(container.folder).delete(item);
+      if (container.origin === 'remote') {
+        // The project is kept by the server, and so are its files: it removes them, and the folder of the browser is not touched.
+        const origin = containerOriginOf(container.folder);
+        if (!origin) throw new Error(translate('container.noOrigin'));
+        await origin.delete(item);
+      } else {
+        await ContainerFileRepository.of(container.folder).delete(item);
+      }
       eventBus.publish('presentation.python.mount.invalidated', SOURCE, { paths: [item] });
       eventBus.publish('presentation.main.command.requested', SOURCE, { requestId: crypto.randomUUID(), command: CONTAINER_REFRESH_COMMAND });
     } catch (error) {

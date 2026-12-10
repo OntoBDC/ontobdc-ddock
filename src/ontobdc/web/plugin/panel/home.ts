@@ -1,6 +1,8 @@
-import { showRemoteContainers } from '@/ontobdc/shared/adapter/remote-container-dialog';
 import { failureParts, unwrapMachineError } from '@/ontobdc/shared/adapter/failure-text';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
+import { homeTabClosed, homeTabOpened } from '@/ontobdc/shared/adapter/home-tab';
+import { messageNodes } from '@/ontobdc/shared/adapter/message-text';
+import { Runtime } from '@/ontobdc/shared/adapter/runtime';
 import { applyTranslations, translate as t, type MessageKey } from '@/ontobdc/shared/plugin/i18n';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
 
@@ -142,6 +144,8 @@ export function makeHome(): Mountable {
       }
       root.append(message);
     }
+    // A folder of this computer is read by the Python of the browser: where the commands run at the server, only its projects are opened.
+    if (Runtime.isServer()) root.querySelectorAll('.home-action[data-action="new"], .home-action[data-action="open"]').forEach((button) => button.remove());
     const newButton = root.querySelector<HTMLButtonElement>('.home-action[data-action="new"]');
     if (newButton && !canCreate()) {
       newButton.disabled = true;
@@ -149,7 +153,7 @@ export function makeHome(): Mountable {
       newButton.title = t('home.newWorkspace.unsupported');
     }
     newButton?.addEventListener('click', () => renderForm());
-    root.querySelector('.home-action[data-action="connect"]')?.addEventListener('click', () => showRemoteContainers());
+    root.querySelector('.home-action[data-action="connect"]')?.addEventListener('click', () => eventBus.publish('presentation.container.remote.picker.requested', 'home'));
     root.querySelector('.home-login')?.addEventListener('click', () => {
       eventBus.publish('presentation.user.login.requested', 'home');
     });
@@ -220,7 +224,18 @@ export function makeHome(): Mountable {
     containerName = '';
     root.replaceChildren();
   };
+  // The text a listener asks the tab to say: it is for the tab a project left empty, not for the one that offers to open one.
+  const say = (text: string): void => {
+    if (state !== 'cleared') return;
+    const message = document.createElement('p');
+    message.className = 'home-message';
+    message.replaceChildren(...messageNodes(text));
+    root.append(message);
+  };
   const unsubscribe = [
+    eventBus.subscribe('presentation.home.message.requested', ({ payload }) => {
+      if (payload) say(payload.text);
+    }),
     eventBus.subscribe('presentation.python.state.reported', ({ payload }) => updatePython(payload?.ready ?? false)),
     eventBus.subscribe('presentation.python.loading', () => updatePython(false)),
     eventBus.subscribe('presentation.python.failed', () => updatePython(false)),
@@ -241,6 +256,10 @@ export function makeHome(): Mountable {
       loggedIn = true;
       applyLogin();
     }),
+    eventBus.subscribe('presentation.user.logout.succeeded', () => {
+      loggedIn = false;
+      applyLogin();
+    }),
     eventBus.subscribe('presentation.container.local.opened', clearContainer),
     eventBus.subscribe('presentation.container.remote.opened', clearContainer),
     eventBus.subscribe('presentation.container.open.failed', ({ payload }) => {
@@ -254,6 +273,7 @@ export function makeHome(): Mountable {
     }),
   ];
 
+  homeTabOpened();
   renderStart();
   eventBus.publish('presentation.python.state.requested', 'home');
   eventBus.publish('presentation.container.state.requested', 'home');
@@ -261,6 +281,7 @@ export function makeHome(): Mountable {
     element: root,
     dispose: () => {
       unsubscribe.forEach((unsub) => unsub());
+      homeTabClosed();
       root.remove();
     },
   };

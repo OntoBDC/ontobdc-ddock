@@ -100,7 +100,7 @@ function awaitAuthorizationCode(tab: Window, authorizationUrl: string, state: st
 /**
  * Opens the login of the server in a separate browser tab, receives its authorization
  * code without reloading the application, and exchanges it for the access token. The
- * exchange is bound to the login by PKCE, so the application needs no registered client.
+ * exchange is bound to the login by PKCE, and the application is the client registered at the server (`server.client_id`).
  *
  * The addresses of the login and of the token are the ones of `asset/config.yaml`.
  */
@@ -121,6 +121,7 @@ export class AccessTokenReceivedCapability {
 
     const authorize = endpoint(Config.url('server.login'), 'Login URL');
     const token = endpoint(Config.url('server.token'), 'Token URL');
+    const clientId = Config.text('server.client_id');
     const redirect = callbackUrl();
     const verifier = randomValue();
     const state = randomValue();
@@ -131,6 +132,7 @@ export class AccessTokenReceivedCapability {
 
     try {
       const challenge = await pkceChallenge(verifier);
+      authorize.searchParams.set('client_id', clientId);
       authorize.searchParams.set('response_type', 'code');
       authorize.searchParams.set('redirect_uri', redirect.href);
       authorize.searchParams.set('state', state);
@@ -141,6 +143,7 @@ export class AccessTokenReceivedCapability {
       eventBus.publish('presentation.user.state_code.received', SOURCE);
       const body = new URLSearchParams({
         grant_type: 'authorization_code',
+        client_id: clientId,
         code,
         redirect_uri: redirect.href,
         code_verifier: verifier,

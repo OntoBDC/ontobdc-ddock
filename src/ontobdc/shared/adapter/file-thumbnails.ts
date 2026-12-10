@@ -1,3 +1,4 @@
+import { alternativeFiles } from '@/ontobdc/shared/adapter/alternative-files';
 import { ContainerFileRepository } from '@/ontobdc/shared/adapter/container-file-repository';
 import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
 import { convertHeicToPng } from '@/ontobdc/shared/adapter/heic-convert';
@@ -20,7 +21,7 @@ export function extensionLabel(path: string): string {
 
 /**
  * Draws the images of the files of the container as thumbnails, each read when it comes to be seen
- * and a few at a time, and kept until the set is disposed. A file that cannot be read or drawn
+ * and a few at a time, from the thumbnail or the copy the container has for it when it has one, and kept until the set is disposed. A file that cannot be read or drawn
  * keeps what the tile shows without it.
  */
 export function createThumbnails(): { show: (path: string, target: HTMLElement) => void; dispose: () => void } {
@@ -51,8 +52,12 @@ export function createThumbnails(): { show: (path: string, target: HTMLElement) 
       try {
         const folder = ContainerRepository.getInstance().get()?.folder;
         if (!folder) return;
-        const file = await ContainerFileRepository.of(folder).file(path);
-        const image: Blob = HEIC.test(path) ? await convertHeicToPng(file) : file;
+        // The thumbnail the container has for it, else the copy it has to open, as these are images the browser draws; only a file with
+        // neither is read as it is, and converted when it is a HEIC.
+        const alternatives = await alternativeFiles(folder);
+        const copy = alternatives.thumbnail(path) ?? alternatives.view(path);
+        const file = await ContainerFileRepository.of(folder).file(copy ?? path);
+        const image: Blob = copy === undefined && HEIC.test(path) ? await convertHeicToPng(file) : file;
         const url = urls.get(path) ?? URL.createObjectURL(image);
         urls.set(path, url);
         if (target.isConnected) paint(target, url);

@@ -1,3 +1,4 @@
+import { documentLink } from '@/ontobdc/shared/adapter/document-link';
 import { documentTitle } from '@/ontobdc/shared/adapter/document-iri';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
@@ -21,7 +22,7 @@ const SEPARATOR = '|';
  * an image carousel) with it, in place of their text. The values of the field
  * come from the entity, not from the page. A visualization that shows none of
  * the values is not drawn; a value it does not show stays below it, by its
- * title, so nothing is lost. The visualization is drawn again when the tab draws its fields again, and freed when the tab
+ * title, as a link that opens the file in a tab, so nothing is lost. The visualization is drawn again when the tab draws its fields again, and freed when the tab
  * closes. A visualization the table does not know leaves the field as text.
  */
 export class EntityVisualizationsResolvedCapability {
@@ -68,7 +69,7 @@ export class EntityVisualizationsResolvedCapability {
         const values = (found.field.multivalued === true ? stored.flatMap((text) => text.split(SEPARATOR)) : stored)
           .map((text) => text.trim())
           .filter(Boolean);
-        const visualization = found.draw({ values, accepts: found.field.alternative_visualization!.accepts, entityId: id });
+        const visualization = found.draw({ values, accepts: found.field.alternative_visualization!.accepts, entityId: id, panelId: context.parameters.panelId });
         // A visualization that shows none of the values (a carousel with no image among the files) is not drawn: the field stays as text.
         if (visualization.handled.length === 0 && !visualization.aside) {
           visualization.dispose();
@@ -99,8 +100,13 @@ export class EntityVisualizationsResolvedCapability {
           const list = document.createElement('ul');
           list.append(...rest.map((value) => {
             const entry = document.createElement('li');
-            entry.textContent = documentTitle(value) ?? value;
-            entry.title = value;
+            const link = documentLink(value);
+            if (link) {
+              entry.append(link);
+            } else {
+              entry.textContent = documentTitle(value) ?? value;
+              entry.title = value;
+            }
             return entry;
           }));
           parts.push(list);

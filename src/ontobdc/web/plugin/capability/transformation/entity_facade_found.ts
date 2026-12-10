@@ -14,6 +14,19 @@ export class EntityFacadeFoundCapability {
     description: 'Inspect the entity facade in BrasidataCenter through the command execution pipeline.',
   };
 
+  /** The inspections on their way, by entity type: the entities of one type opened together ask the runtime once. */
+  private static readonly inspections = new Map<string, ReturnType<typeof requestCommand>>();
+
+  private static inspect(entityType: string): ReturnType<typeof requestCommand> {
+    const running = EntityFacadeFoundCapability.inspections.get(entityType);
+    if (running) return running;
+    const request = requestCommand(`ontobdc context --entity ${quoted(entityType)} --inspect`, 'entity_facade_found');
+    EntityFacadeFoundCapability.inspections.set(entityType, request);
+    const done = (): void => { EntityFacadeFoundCapability.inspections.delete(entityType); };
+    request.then(done, done);
+    return request;
+  }
+
   async execute(context: CapabilityContext): Promise<void> {
     const { id, panelId } = context.parameters;
     if (!id) throw new Error('Entity facade lookup requires an entity id.');
@@ -27,11 +40,13 @@ export class EntityFacadeFoundCapability {
       });
       return;
     }
+    if (repository.hasNoFacadeForEntityType(entityType)) throw new EntityFacadeUnavailableError(entityType);
     let result;
     try {
-      result = await requestCommand(`ontobdc context --entity ${quoted(entityType)} --inspect`, 'entity_facade_found');
+      result = await EntityFacadeFoundCapability.inspect(entityType);
     } catch (error) {
       if (error instanceof CommandFailedError && JSON.stringify(error.result?.stdout ?? null).includes('No URI is registered for the entity name')) {
+        repository.setFacadeUnavailableForEntityType(entityType);
         throw new EntityFacadeUnavailableError(entityType);
       }
       throw error;

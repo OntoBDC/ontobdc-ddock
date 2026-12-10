@@ -66,7 +66,8 @@ export class ContextRepository {
   constructor(private readonly root: FileSystemDirectoryHandle) {}
 
   async set(parameter: string, value: string): Promise<void> {
-    const files = ContainerFileRepository.of(this.root);
+    // The context is the browser's own: the origin of the files of a project of the server has none, and is not asked for it.
+    const files = new ContainerFileRepository(this.root);
     const path = `${CONTEXT_DIRECTORY}/${CONTEXT_FILE}`;
     const existing = (await files.exists(path)) ? await files.text(path) : '';
     const turtle = existing.trim() ? existing : DEFAULT_CONTEXT_TTL;

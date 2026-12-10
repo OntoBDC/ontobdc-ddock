@@ -1,5 +1,6 @@
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { translate } from '@/ontobdc/shared/plugin/i18n';
+import { containerTitle } from '@/ontobdc/shared/adapter/container-title';
 import type { ContainerOpened } from '@/ontobdc/shared/domain/model/container';
 
 /** Presentation listens to container state; it never calls the filesystem adapter. */
@@ -11,7 +12,7 @@ export function initContainerStatus(): () => void {
     if (name) {
       if (container) {
         delete name.dataset.i18n;
-        name.textContent = container.name;
+        name.textContent = containerTitle(container);
       } else {
         name.dataset.i18n = 'titlebar.noWorkspace';
         name.textContent = translate('titlebar.noWorkspace');
@@ -19,7 +20,7 @@ export function initContainerStatus(): () => void {
     }
     const permission = document.querySelector<HTMLElement>('.statusbar-permission');
     const availabilityLabel = document.querySelector<HTMLElement>('.statusbar-container-availability');
-    if (availabilityLabel) availabilityLabel.textContent = container ? availability ?? '' : '';
+    if (availabilityLabel) availabilityLabel.textContent = container ? (availability ?? '') : '';
     const label = permission?.querySelector<HTMLElement>('.statusbar-permission-label');
     if (permission && label) {
       permission.dataset.state = !container ? 'disconnected' : container.access === 'readwrite' ? 'connected' : 'read-only';

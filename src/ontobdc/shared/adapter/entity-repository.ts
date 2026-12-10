@@ -16,6 +16,7 @@ export class EntityRepository {
   private readonly expected = new Set<string>();
   private readonly facades = new Map<string, Facade>();
   private readonly facadesByEntityType = new Map<string, Facade>();
+  private readonly typesWithoutFacade = new Set<string>();
   private readonly newValues = new Map<string, Record<string, string>>();
   private readonly unsubscribe: Array<() => void> = [];
 
@@ -94,6 +95,15 @@ export class EntityRepository {
     this.facadesByEntityType.set(entityType, facade);
   }
 
+  /** The ontology has no facade for this entity type: the next entity of it is not asked about again. */
+  setFacadeUnavailableForEntityType(entityType: string): void {
+    this.typesWithoutFacade.add(entityType);
+  }
+
+  hasNoFacadeForEntityType(entityType: string): boolean {
+    return this.typesWithoutFacade.has(entityType);
+  }
+
   /** The fields the form of a new entity of the group starts with, by name. */
   setNewValues(group: string, values: Record<string, string>): void {
     this.newValues.set(group, values);
@@ -118,6 +128,7 @@ export class EntityRepository {
     this.expected.clear();
     this.facades.clear();
     this.facadesByEntityType.clear();
+    this.typesWithoutFacade.clear();
     this.newValues.clear();
     EntityRepository.instance = null;
   }

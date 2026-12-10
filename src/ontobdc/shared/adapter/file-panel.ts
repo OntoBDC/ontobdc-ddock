@@ -38,10 +38,16 @@ export function makeFilePanel(options: FilePanelOptions): PanelFactory {
     const element = document.createElement('div');
     element.className = `panel-content file-panel ${options.className}`;
 
+    // The tab says that it is reading, for as long as it is.
+    element.dataset.state = 'loading';
+
     const showStatus = (text: string, role?: 'alert'): HTMLElement => {
       const line = document.createElement('p');
       line.className = 'file-status';
-      if (role) line.setAttribute('role', role);
+      if (role) {
+        line.setAttribute('role', role);
+        element.dataset.state = 'error';
+      }
       line.textContent = text;
       element.replaceChildren(line);
       return line;
@@ -54,6 +60,7 @@ export function makeFilePanel(options: FilePanelOptions): PanelFactory {
 
     const load = async (): Promise<void> => {
       const mine = ++drawing;
+      element.dataset.state = 'loading';
       const loading = showStatus(translate('file.loading'));
       const folder = ContainerRepository.getInstance().get()?.folder;
       if (!folder) {
@@ -71,6 +78,7 @@ export function makeFilePanel(options: FilePanelOptions): PanelFactory {
         }
         release = released;
         loading.remove();
+        element.dataset.state = 'ready';
       } catch (error) {
         if (!disposed && mine === drawing) {
           showStatus(translate('file.loadFailed', { message: error instanceof Error ? error.message : String(error) }), 'alert');

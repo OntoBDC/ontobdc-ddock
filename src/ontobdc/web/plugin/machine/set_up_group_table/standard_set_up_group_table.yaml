@@ -1,6 +1,6 @@
 statechart:
   name: SetUpGroupTable
-  description: "Prepare the table of a group of the database: its columns, names and values by the facade."
+  description: "Prepare the table of a group of the database: its columns, names and values by the facade, and what each column is in the card of a listing on a small screen."
   root state:
     name: set_up_group_table
     initial: undefined
@@ -41,4 +41,9 @@ statechart:
             guard: handler.can_transit_to(to_state = SetUpGroupTableStatePort.TABLE_SUBCLASSES_RESOLVED)
             action: handler.perform_state_transition(to_state = SetUpGroupTableStatePort.TABLE_SUBCLASSES_RESOLVED)
       - name: table_subclasses_resolved
+        transitions:
+          - target: table_listing_resolved
+            guard: handler.can_transit_to(to_state = SetUpGroupTableStatePort.TABLE_LISTING_RESOLVED)
+            action: handler.perform_state_transition(to_state = SetUpGroupTableStatePort.TABLE_LISTING_RESOLVED)
+      - name: table_listing_resolved
         type: final

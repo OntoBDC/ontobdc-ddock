@@ -95,7 +95,7 @@ export function planPull(seen: FolderListing, found: FolderListing): PullPlan {
   return { remove, createDirs, load };
 }
 
-const READ_ONLY_FLAGS = new Set<string>(['--inspect', '--list', '--tree']);
+const READ_ONLY_FLAGS = new Set<string>(['--help', '--inspect', '--list', '--tree', '--version', '-h', '-v']);
 /** The programs of the CLI, and the component of each that holds the container (`ontobdc container`, `infobim project`). */
 const PROGRAMS = new Set<string>(['ontobdc', 'infobim']);
 const CONTAINER_COMPONENTS = new Set<string>(['container', 'project']);
@@ -110,6 +110,27 @@ export function commandWritesToMount(argv: string[]): boolean {
   if (argv.some((argument) => MUTATING_FLAGS.has(argument))) return true;
   if (CONTAINER_COMPONENTS.has(argv[1]) && argv.includes('--entity')) return false;
   return !argv.some((argument) => READ_ONLY_FLAGS.has(argument));
+}
+
+/** The commands that run with no container open: the ones that read nothing of a container. By the component (none for `ontobdc --help`) and the flag that says what they do. */
+const WITHOUT_CONTAINER: Array<{ component?: string; flags: string[] }> = [
+  { flags: ['--help', '-h', '--version', '-v'] },
+  { component: 'container', flags: ['--list', '-l'] },
+  { component: 'storage', flags: ['--inspect'] },
+  { component: 'job', flags: ['--list', '-l'] },
+  { component: 'context', flags: ['--describe'] },
+];
+
+/**
+ * Whether the command needs a container to run in. Only the ones listed as running with none do not: a command that is
+ * not there is told so before it runs, in the words of the interface, and not left to fail by itself in an empty directory.
+ * `ontobdc container --entity <type> --list` lists the entities of a container, so it is not `ontobdc container --list`.
+ */
+export function commandNeedsContainer(argv: string[]): boolean {
+  // What the ontologies say of a term (`context --entity <term> --describe`) is not in a container, though it names an entity.
+  if (!PROGRAMS.has(argv[0]) || (argv.includes('--entity') && !(argv[1] === 'context' && argv.includes('--describe')))) return true;
+  return !WITHOUT_CONTAINER.some(({ component, flags }) =>
+    (component === undefined ? argv[1]?.startsWith('-') === true : argv[1] === component) && flags.some((flag) => argv.includes(flag)));
 }
 
 /** A command that asks to look at the folder again: whatever changed on disk must be in the copy it works on. */

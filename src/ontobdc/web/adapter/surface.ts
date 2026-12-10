@@ -2,15 +2,17 @@ import { createDockview, themeLight, themeVisualStudio } from 'dockview';
 import { describePanel, setActivePanel } from '@/ontobdc/shared/adapter/active-panel';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { getTheme, onThemeChange } from '@/ontobdc/shared/adapter/theme';
+import { isMobile } from '@/ontobdc/shared/adapter/viewport';
 import { createDockComponentFactory, observePanelClosures, type PanelFactory } from '@/ontobdc/shared/adapter/view';
 import { onLocaleChange, translate } from '@/ontobdc/shared/plugin/i18n';
 
-/** Listen before rendering the shell; its loaded event mounts Surface and Home. */
+/** Listen before rendering the shell; its loaded event mounts Surface and Home. A phone has no surface: its tabs open in the assistant. */
 export function initSurface(factories: Record<string, PanelFactory>): () => void {
   let disposeSurface: (() => void) | undefined;
 
   const unsubscribeLayout = eventBus.subscribe('presentation.main.layout.loaded', () => {
     disposeSurface?.();
+    if (isMobile()) return;
     const host = document.querySelector<HTMLDivElement>('#dockview');
     if (!host) throw new Error('Surface host not found');
 

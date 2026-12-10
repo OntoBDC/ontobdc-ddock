@@ -1,3 +1,4 @@
+import { pickFiles } from '@/ontobdc/shared/adapter/file-picker';
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
@@ -33,22 +34,11 @@ export class OnExplorerFileUploadRequested {
    * picked, publishes `presentation.explorer.file.upload.selected` with them and
    * the path; a cancelled dialog publishes nothing. Sends nothing anywhere.
    */
-  run(): void {
+  async run(): Promise<void> {
     const path = this.request?.path;
     if (typeof path !== 'string') throw new Error('The upload request carries no path.');
 
-    const input = document.createElement('input');
-    input.type = 'file';
-    input.multiple = true;
-    input.hidden = true;
-    document.body.append(input);
-    const cleanup = (): void => input.remove();
-    input.addEventListener('cancel', cleanup, { once: true });
-    input.addEventListener('change', () => {
-      const files = Array.from(input.files ?? []);
-      cleanup();
-      if (files.length > 0) eventBus.publish('presentation.explorer.file.upload.selected', SOURCE, { path, files });
-    }, { once: true });
-    input.click();
+    const files = await pickFiles();
+    if (files.length > 0) eventBus.publish('presentation.explorer.file.upload.selected', SOURCE, { path, files });
   }
 }

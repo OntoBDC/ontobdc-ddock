@@ -45,10 +45,44 @@ export type PythonFeatureMessageRequest = {
   parameters?: Record<string, string>;
 };
 
+/**
+ * Asks the usage ontology for the ways of asking for each interpretation of the commands of the CLI in `language`. Needs no container mount: it
+ * reads only brasidatacenter's own usage ontology.
+ */
+export type PythonCommandUtterancesRequest = {
+  requestId: string;
+  language: string;
+};
+
+export type PythonCommandUtterancesResult = {
+  requestId: string;
+  utterances: { interpretation: string; label: string; commandId: string; commandLine: string; parameters: Record<string, string>; utterance: string }[];
+  /** The ways of greeting, and the interpretations each offers in return, by their names. */
+  greetings: { greeting: string; offers: string[]; utterance: string }[];
+};
+
+/** An action a message offers, shown as a button: what the ontology says of it, and nothing the code decides. */
+export type FeatureMessageOption = {
+  label: string;
+  /** The identifier of the icon. */
+  icon: string;
+  /** The identifier of the event published when the option is chosen. */
+  event: string;
+  initiallyEnabled: boolean;
+  /** The identifiers of the events that enable it, and of the ones that disable it: the one that occurred last decides. */
+  enabledAfter: string[];
+  disabledAfter: string[];
+};
+
+export type FeatureMessage = {
+  text: string;
+  options: FeatureMessageOption[];
+};
+
 export type PythonFeatureMessageResult = {
   requestId: string;
-  /** `null` when the event, or this device/environment/language, has no message. */
-  text: string | null;
+  /** The messages of the conversation, in order; `null` when the event, or this device/environment/language, has none. */
+  messages: FeatureMessage[] | null;
 };
 
 /**

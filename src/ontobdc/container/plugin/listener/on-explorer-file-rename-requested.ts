@@ -2,6 +2,7 @@ import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
 import { entryName, isEntryName } from '@/ontobdc/shared/adapter/container-entries';
 import { ContainerFileRepository } from '@/ontobdc/shared/adapter/container-file-repository';
+import { containerOriginOf } from '@/ontobdc/shared/adapter/container-origin';
 import { promptDialog } from '@/ontobdc/shared/adapter/prompt-dialog';
 import { CONTAINER_REFRESH_COMMAND } from '@/ontobdc/shared/domain/model/container-command';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
@@ -58,9 +59,17 @@ export class OnExplorerFileRenameRequested {
       });
       if (name === null || name === current) return;
       if (!isEntryName(name)) throw new Error(translate('explorer.rename.invalid'));
-      if (await ContainerFileRepository.of(container.folder).nameTakenNextTo(item, name)) throw new Error(translate('explorer.rename.exists', { name }));
 
-      await ContainerFileRepository.of(container.folder).rename(item, name);
+      if (container.origin === 'remote') {
+        // The project is kept by the server, and so are its files: it renames them, and the folder of the browser is not touched.
+        const origin = containerOriginOf(container.folder);
+        if (!origin) throw new Error(translate('container.noOrigin'));
+        if (!(await origin.rename(item, name))) throw new Error(translate('explorer.rename.exists', { name }));
+      } else {
+        const files = ContainerFileRepository.of(container.folder);
+        if (await files.nameTakenNextTo(item, name)) throw new Error(translate('explorer.rename.exists', { name }));
+        await files.rename(item, name);
+      }
       const parent = item.split('/').slice(0, -1);
       eventBus.publish('presentation.python.mount.invalidated', SOURCE, { paths: [item, [...parent, name].join('/')] });
       eventBus.publish('presentation.main.command.requested', SOURCE, { requestId: crypto.randomUUID(), command: CONTAINER_REFRESH_COMMAND });

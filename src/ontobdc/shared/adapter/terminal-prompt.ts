@@ -1,7 +1,4 @@
-import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { onLocaleChange, translate, type MessageKey } from '@/ontobdc/shared/plugin/i18n';
-
-const SOURCE = 'terminal-prompt';
 
 /** What tells one button of the footer of the Updates pane from another: its icon, its words, and the command its text becomes. */
 export type PromptOptions = {
@@ -13,20 +10,10 @@ export type PromptOptions = {
   run: (text: string) => void;
 };
 
-const TERMINAL: PromptOptions = {
-  icon: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="m7 10 3 2-3 2"/><path d="M13 15h4"/></svg>',
-  messages: { button: 'prompt.button', placeholder: 'prompt.placeholder', send: 'prompt.send' },
-  rows: 2,
-  run: (command) => eventBus.publish('presentation.main.command.requested', SOURCE, { requestId: crypto.randomUUID(), command }),
-};
-
-/** The small terminal icon at the bottom right of the Updates pane: the text typed in its box is run as a command. */
-export const createTerminalPrompt = (): HTMLElement => createPrompt(TERMINAL);
-
 /**
  * A small icon at the bottom of the Updates pane. A click opens a box with a text that floats right above it, and
  * closes it again; it also closes on a click anywhere else and on Escape. Enter, or the button at the right of the box,
- * runs what was typed: it hands the text to what the button does with it (the terminal publishes `presentation.main.command.requested` with it as the command), empties
+ * runs what was typed: it hands the text to what the button does with it, empties
  * the box and closes it. Shift+Enter breaks the line, and a box with nothing typed in it runs nothing.
  */
 export function createPrompt(options: PromptOptions): HTMLElement {

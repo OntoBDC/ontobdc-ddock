@@ -19,7 +19,7 @@ export const VISUALIZATION_BY_IRI: Readonly<Record<string, () => Promise<{ defau
  * The visualizations the addons draw: the file `plugin/visualization/<Name>.ts` of an addon draws the visualization of
  * the IRI `<Name>` of the facade ontology, so none is loaded before it is asked for.
  */
-const ADDON_VISUALIZATIONS = import.meta.glob<{ default: Visualization }>('@/addon/*/plugin/visualization/*.ts');
+const ADDON_VISUALIZATIONS = import.meta.glob<{ default: Visualization }>('@/addon/*/ddock/plugin/visualization/*.ts');
 
 /** The visualization of an IRI, loaded; none if neither the table nor an addon has one. */
 export async function visualizationFor(iri: string | undefined): Promise<Visualization | undefined> {

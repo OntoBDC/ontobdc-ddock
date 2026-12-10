@@ -4,6 +4,8 @@ import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 import { translate, type MessageKey } from '@/ontobdc/shared/plugin/i18n';
 
 const FAILURES: Record<string, MessageKey> = {
+  'presentation.container.remote.inspect.failed': 'notice.container.remote.open.failed',
+  'presentation.container.remote.open.failed': 'notice.container.remote.open.failed',
   'presentation.entity.save.failed': 'notice.entity.save.failed',
   'presentation.entity.create.failed': 'notice.entity.create.failed',
   'presentation.entity.delete.failed': 'notice.entity.delete.failed',
@@ -11,6 +13,8 @@ const FAILURES: Record<string, MessageKey> = {
   'presentation.comment.failed': 'notice.comment.failed',
   'presentation.entity.new.failed': 'notice.database.new.failed',
   'presentation.explorer.file.upload.failed': 'notice.upload.failed',
+  'presentation.container.refresh.failed': 'notice.container.refresh.failed',
+  'presentation.explorer.folder.create.failed': 'notice.folder.create.failed',
   'presentation.explorer.file.rename.failed': 'notice.file.rename.failed',
   'presentation.explorer.file.delete.failed': 'notice.file.delete.failed',
   'presentation.explorer.file.relate.failed': 'notice.file.relate.failed',

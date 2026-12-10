@@ -1,3 +1,5 @@
+import { nameIn } from '@/ontobdc/shared/adapter/facade-labels';
+import { getLocale } from '@/ontobdc/shared/plugin/i18n';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
@@ -45,7 +47,7 @@ export class OnDatabaseGroupOpenRequested {
       container: 'surface',
       id: `table:${groupId}`,
       component: 'table',
-      title: group.title,
+      title: nameIn(group.labels, getLocale()) ?? group.title,
     });
   }
 }

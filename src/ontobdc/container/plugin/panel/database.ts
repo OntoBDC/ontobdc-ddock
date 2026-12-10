@@ -1,3 +1,4 @@
+import { onOpenGesture } from '@/ontobdc/shared/adapter/viewport';
 import { createActionMenu, runAction, type ActionMenuTable } from '@/ontobdc/shared/adapter/action-menu';
 import { withEntitiesRead } from '@/ontobdc/shared/adapter/entity-groups';
 import { NEW_ICON, OPEN_ICON } from '@/ontobdc/shared/adapter/menu-icons';
@@ -25,8 +26,9 @@ const GROUP_MENU: ActionMenuTable = [
  * The database panel. Its groups are the datasets of the container's container,
  * as `ontobdc container --entity` answers them, and arrive in
  * `presentation.container.entities.found`, which replaces them all. Each group is
- * an accordion section and only one is open at a time; opening one publishes
- * `presentation.database.group.open.requested`. Under a group, each entity shows its
+ * an accordion section and only one is open at a time; opening one shows its entities
+ * and publishes `presentation.database.group.activated`, and the Open of its ⋯ menu publishes
+ * `presentation.database.group.open.requested`, which opens its table. Under a group, each entity shows its
  * name; a double click or the menu's Open publishes
  * `presentation.database.item.opened`. The panel starts disabled and is enabled
  * when a container opens. It only shows and reports; what those events mean is up
@@ -101,7 +103,7 @@ export default function makeDatabase(): Mountable {
       select(item);
       moreMenu.close();
     });
-    button.addEventListener('dblclick', () => {
+    onOpenGesture(button, () => {
       select(item);
       runAction(SOURCE, ITEM_MENU, 'open', openPayload);
     });
@@ -188,8 +190,8 @@ export default function makeDatabase(): Mountable {
         for (const sibling of root.querySelectorAll<HTMLDetailsElement>(':scope > details')) sibling.open = false;
         section.open = true;
         openGroup = group.id;
+        // Opening the section only shows the entities of the group: its table is opened from its ⋯ menu.
         eventBus.publish('presentation.database.group.activated', SOURCE, { group: group.id });
-        runAction(SOURCE, GROUP_MENU, 'open', { group: group.id });
       });
       section.appendChild(summary);
 

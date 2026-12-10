@@ -1,4 +1,5 @@
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
+import { Runtime } from '@/ontobdc/shared/adapter/runtime';
 import { directorySource, openContainer } from '@/ontobdc/shared/adapter/container-source';
 import { OpenContainerMachine } from '@/ontobdc/container/plugin/machine/open_container/machine';
 import { ContainerCreationCancelledError } from '@/ontobdc/shared/domain/exception/container-creation';
@@ -27,6 +28,10 @@ export class OnContainerOpenRequested {
 
   /** Opens the container folder the person picks. */
   async run(): Promise<void> {
+    if (Runtime.isServer()) {
+      this.failed('unsupported', null, new Error('A folder of this computer cannot be opened: this application runs its commands at the server, and opens its projects.'));
+      return;
+    }
     const picker = (window as Window & { showDirectoryPicker?: unknown }).showDirectoryPicker;
     if (picker) await this.chooseFolder();
     else await this.chooseReadOnly();
@@ -43,7 +48,7 @@ export class OnContainerOpenRequested {
       await machine.execute();
       const container = machine.containerFolder();
       if (!container) throw new Error('There is no folder of the container to open.');
-      await openContainer(directorySource(container), SOURCE);
+      await openContainer(directorySource(container), SOURCE, 'local');
     } catch (error) {
       if (error instanceof ContainerCreationCancelledError) eventBus.publish('presentation.container.open.cancelled', SOURCE);
       else this.failed('read-error', null, error);
@@ -81,7 +86,7 @@ export class OnContainerOpenRequested {
           mount: async (path) => ({ path, files: await Promise.all([...files]
             .filter(([relative]) => relative.startsWith('.__ontobdc__/'))
             .map(async ([relative, file]) => ({ path: relative, data: await file.arrayBuffer() }))) }),
-        }, SOURCE).finally(resolve);
+        }, SOURCE, 'local').finally(resolve);
       }, { once: true });
       input.click();
     });

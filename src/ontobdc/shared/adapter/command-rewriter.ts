@@ -2,24 +2,24 @@ import { Config } from '@/ontobdc/shared/adapter/config';
 import type { CommandPackage, CommandRewriter, RewrittenCommand } from '@/ontobdc/shared/domain/model/command-rewriter';
 
 /** The command rewriters of the addons. */
-const modules = import.meta.glob<CommandRewriter>('@/addon/*/plugin/command/*.ts', { eager: true });
+const modules = import.meta.glob<CommandRewriter>('@/addon/*/ddock/plugin/command/*.ts', { eager: true });
 
 /** The rewriters of the addons named by `override.command`, in that order. */
 function rewriters(): CommandRewriter[] {
   return Config.commandAddons().flatMap((addon) =>
     Object.entries(modules)
-      .filter(([path]) => path.includes(`/addon/${addon}/plugin/command/`))
+      .filter(([path]) => path.includes(`/addon/${addon}/ddock/plugin/command/`))
       .sort(([a], [b]) => a.localeCompare(b))
       .map(([, module]) => module),
   );
 }
 
-/** The flags that ask a container (or a project) to be refreshed or checked, and the components they are of. */
-const CONFIG_FLAGS = ['--refresh', '--health'];
+/** The flags that ask a container (or a project) to be refreshed, checked or attached (the attach refreshes it), and the components they are of. */
+const CONFIG_FLAGS = ['--refresh', '--health', '--attach'];
 const CONFIG_COMPONENTS = ['container', 'project'];
 
 /**
- * The command, given the config of the application when it refreshes or checks a container: its constraint is what
+ * The command, given the config of the application when it refreshes, checks or attaches a container: its constraint is what
  * the refresh replicates into the container, and what the check compares the container with. A command that was given
  * a `--config` already keeps it.
  */
@@ -29,9 +29,24 @@ function withConfig(command: RewrittenCommand): RewrittenCommand {
   return { ...command, argv: [...argv, '--config', Config.constraintBody()] };
 }
 
-/** The command after every rewriter of the config changed it, and given the config of the application; the same command when neither applies. */
-export function rewriteCommand(command: RewrittenCommand): RewrittenCommand {
-  return withConfig(rewriters().reduce((current, rewriter) => rewriter.rewrite(current), command));
+/**
+ * The command after every rewriter of the config changed it, and given the config of the application; the same command
+ * when neither applies. A command an addon answered is left as it answered it: no other rewriter, and no config, follows.
+ * `onRemote` is told, before the first addon that runs the command at a server takes it, the command as it is then: that
+ * is the command the queue shows, which is not the one that was asked for when an addon before it moved the command.
+ */
+export async function rewriteCommand(command: RewrittenCommand, onRemote: (current: RewrittenCommand) => void): Promise<RewrittenCommand> {
+  let current = command;
+  let told = false;
+  for (const rewriter of rewriters()) {
+    if (!told && rewriter.remote?.(current) === true) {
+      onRemote(current);
+      told = true;
+    }
+    current = await rewriter.rewrite(current);
+    if (current.answer) return current;
+  }
+  return withConfig(current);
 }
 
 /** The programs a command may start with: `ontobdc`, and the ones the rewriters run. */

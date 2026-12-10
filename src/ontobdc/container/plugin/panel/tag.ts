@@ -83,7 +83,7 @@ export default function makeTag({ id }: { id: string }): Mountable {
     }
 
     const kinds = new Map<string, Tagged[]>();
-    for (const entry of tagged) kinds.set(entry.item.type || '—', [...(kinds.get(entry.item.type || '—') ?? []), entry]);
+    for (const entry of tagged) kinds.set(entry.item.type || '-', [...(kinds.get(entry.item.type || '-') ?? []), entry]);
 
     const fields = document.createElement('dl');
     fields.className = 'entity-fields';

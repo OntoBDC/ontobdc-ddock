@@ -66,9 +66,9 @@ function sourceOf(handle: FileSystemDirectoryHandle, folder: FileSystemDirectory
  * also mounts the enclosing storage root and its index.
  *
  * Publishes `inspect.started` when the inspection begins, `files.found` and
- * `local.opened` when it worked, and `open.failed` when it did not.
+ * `local.opened` (or `remote.opened`, as `kind` says) when it worked, and `open.failed` when it did not.
  */
-export async function openContainer(source: ContainerSource, sourceId: string): Promise<void> {
+export async function openContainer(source: ContainerSource, sourceId: string, kind: 'local' | 'remote'): Promise<void> {
   const failed = (reason: AppEventMap['presentation.container.open.failed']['reason'], name: string | null, error?: unknown): void => {
     eventBus.publish('presentation.container.open.failed', sourceId, {
       reason, name, ...(error === undefined ? {} : { message: messageOf(error) }),
@@ -100,15 +100,19 @@ export async function openContainer(source: ContainerSource, sourceId: string): 
     if (result.code !== 0 || !inspect?.content?.tree) {
       throw new Error(inspect?.content?.error ? unwrapCliText(inspect.content.error) : result.stderr.trim() || `Inspection failed (exit ${result.code}).`);
     }
+    // The container is named by the title it says of itself: one that says none is not opened, rather than opened half-way
+    // and left with no name in the bar and the explorer.
+    if (!inspect.content.title?.trim()) throw new Error(`The inspection of the container ${source.name} carries no title.`);
     const container: ContainerOpened = {
       name: source.name,
       access: source.access,
+      origin: kind,
       parts: paths.length,
       inspect,
       folder: source.folder ?? mount.handle,
     };
     eventBus.publish('presentation.container.files.found', sourceId, { nodes: pathsToTree(paths) });
-    eventBus.publish('presentation.container.local.opened', sourceId, container);
+    eventBus.publish(kind === 'local' ? 'presentation.container.local.opened' : 'presentation.container.remote.opened', sourceId, container);
   } catch (error) {
     failed('inspect-failed', source.name, error);
   }

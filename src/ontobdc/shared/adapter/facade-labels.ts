@@ -20,6 +20,8 @@ export type FacadeField = {
   options?: string[];
   /** The property the value is written to, an IRI. */
   maps_to_resource?: string;
+  /** What the field is in the card of the entity in a listing on a small screen: its title or part of its summary; none when it is not in the card. */
+  listing?: 'title' | 'summary' | null;
   /** The identifiers of the entity types the field belongs to; none when it belongs to every entity. */
   applies_to?: string[];
   /** The names of the options, by option and lower-case language tag. */

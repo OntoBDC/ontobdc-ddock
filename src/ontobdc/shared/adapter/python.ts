@@ -5,7 +5,7 @@ import { CommandQueue } from '@/ontobdc/shared/adapter/command-queue';
 import { commandWritesToMount } from '@/ontobdc/shared/adapter/python-sync';
 import type { PythonWorkerRequest, PythonWorkerResponse } from '@/ontobdc/shared/domain/model/python-message';
 
-type PendingKind = 'command' | 'feature-message' | 'package-versions';
+type PendingKind = 'command' | 'feature-message' | 'command-utterances' | 'package-versions';
 
 const UNAVAILABLE = 'Python is unavailable. Reload the page to start it.';
 /** Why a queued command that a newer identical one replaced is told to have failed: the newer one will give the same answer. */
@@ -33,6 +33,8 @@ export function initPython(): () => void {
   const publishFailure = (kind: PendingKind, requestId: string, message: string): void => {
     if (kind === 'feature-message') {
       eventBus.publish('presentation.brasidatacenter.message.failed', 'python', { requestId, message });
+    } else if (kind === 'command-utterances') {
+      eventBus.publish('presentation.brasidatacenter.utterances.failed', 'python', { requestId, message });
     } else if (kind === 'package-versions') {
       eventBus.publish('presentation.python.packages.failed', 'python', { requestId, message });
     } else {
@@ -137,6 +139,10 @@ export function initPython(): () => void {
       if (!payload) return;
       submit(payload.requestId, payload.identifier, 'feature-message', () => ({ type: 'feature-message', ...payload }));
     }),
+    eventBus.subscribe('presentation.brasidatacenter.utterances.requested', ({ payload }) => {
+      if (!payload) return;
+      submit(payload.requestId, `utterances ${payload.language}`, 'command-utterances', () => ({ type: 'command-utterances', ...payload }));
+    }),
     eventBus.subscribe('presentation.python.packages.requested', ({ payload }) => {
       if (!payload) return;
       submit(payload.requestId, payload.packages.join(', '), 'package-versions', () => ({ type: 'package-versions', ...payload }));
@@ -193,7 +199,12 @@ export function initPython(): () => void {
           } else if (data.type === 'feature-message-result') {
             queue.settle(data.requestId, 'done');
             eventBus.publish('presentation.brasidatacenter.message.completed', 'python', {
-              requestId: data.requestId, text: data.text,
+              requestId: data.requestId, messages: data.messages,
+            });
+          } else if (data.type === 'command-utterances-result') {
+            queue.settle(data.requestId, 'done');
+            eventBus.publish('presentation.brasidatacenter.utterances.completed', 'python', {
+              requestId: data.requestId, utterances: data.utterances, greetings: data.greetings,
             });
           } else if (data.type === 'package-versions-result') {
             queue.settle(data.requestId, 'done');

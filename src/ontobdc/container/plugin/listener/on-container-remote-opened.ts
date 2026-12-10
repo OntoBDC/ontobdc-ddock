@@ -1,22 +1,14 @@
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import { ContextRepository } from '@/ontobdc/shared/adapter/context';
-import { runFeatureMessageQuery, waitForPythonReady } from '@/ontobdc/shared/adapter/command';
-import { getLocale } from '@/ontobdc/shared/plugin/i18n';
 import type { ContainerOpened } from '@/ontobdc/shared/domain/model/container';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
-import type {
-  PythonFeatureDevice,
-  PythonFeatureEnvironment,
-} from '@/ontobdc/shared/domain/model/python-command';
-
-const CONTAINER_OPENED = 'presentation.container.opened';
-const MOBILE_VIEWPORT = '(max-width: 768px)';
+import { CONTAINER_REFRESH_COMMAND } from '@/ontobdc/shared/domain/model/container-command';
 
 export class OnContainerRemoteOpened {
   static readonly METADATA: ListenerMetadata = {
     id: 'web_on_container_remote_opened',
     logical_component: 'web',
-    description: 'Responds when a remote container is opened.',
+    description: 'Responds when a remote container is opened: it is read as a local one is, and the messages about the project are the ones the server sends in its answers to the commands, not the ones of the application.',
     arguments: [
       {
         listen: ['presentation.container.remote.opened'],
@@ -29,29 +21,17 @@ export class OnContainerRemoteOpened {
 
   constructor(private readonly event: AppEvent<ContainerOpened>) {}
 
+  /** The messages about the project are not said here: the server says them, in its answers to the commands. */
   async run(): Promise<void> {
     const container = this.event.payload;
     if (!container?.folder) throw new Error('The opened remote container carries no folder.');
     await new ContextRepository(container.folder).set('container_availability', 'remote');
 
-    await this.publishContainerOpenedMessage(container.name);
-  }
-
-  private async publishContainerOpenedMessage(name: string): Promise<void> {
-    const device: PythonFeatureDevice = window.matchMedia(MOBILE_VIEWPORT).matches ? 'Mobile' : 'Desktop';
-    const environment: PythonFeatureEnvironment = 'Browser';
-
-    await waitForPythonReady();
-    const { text } = await runFeatureMessageQuery(
-      OnContainerRemoteOpened.METADATA.id,
-      CONTAINER_OPENED,
-      device,
-      environment,
-      getLocale(),
-      { access: 'remoto', name },
-    );
-    if (text === null) return;
-
-    eventBus.publish('presentation.assistant.message.sent', OnContainerRemoteOpened.METADATA.id, { text });
+    // As for a local container, the refresh is what fills the panels: its success is what asks for the files, the entities and the annotations.
+    // The command runs at the server, as the addon of the server answers it.
+    eventBus.publish('presentation.main.command.requested', 'web_on_container_remote_opened', {
+      requestId: crypto.randomUUID(),
+      command: CONTAINER_REFRESH_COMMAND,
+    });
   }
 }

@@ -2,7 +2,7 @@
 set -eu
 
 # The host port; docker-compose.yml publishes the app on the same variable.
-export DDOCK_PORT="${DDOCK_PORT:-5173}"
+export DDOCK_PORT="${DDOCK_PORT:-5172}"
 URL="http://localhost:${DDOCK_PORT}"
 
 # --sourced mounts the local checkouts of the Python packages (brasidatacenter,

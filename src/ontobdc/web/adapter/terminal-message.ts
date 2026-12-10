@@ -38,6 +38,22 @@ function contentLines(value: Json, indent = ''): string[] {
   return [`${indent}${scalar(value)}`];
 }
 
+/**
+ * The answer of a command as plain lines, for a place that is not a terminal: the severity and the title, the
+ * description, and what the command returned as labeled records and lists, each part apart from the next by a blank line.
+ */
+export function renderPlainMessage(value: Json, failed = false): string {
+  if (value === null) return '';
+  if (!record(value)) return typeof value === 'string' ? value : contentLines(value).join('\n');
+  const severity = typeof value.severity === 'string' ? value.severity : failed ? 'ERROR' : 'INFO';
+  const parts = [
+    typeof value.title === 'string' && value.title ? `[${severity}] ${value.title}` : '',
+    typeof value.description === 'string' ? value.description : '',
+    contentLines(value.content !== undefined ? value.content : value).join('\n'),
+  ];
+  return parts.filter((part) => part !== '').join('\n\n');
+}
+
 /** Emulate a CLI response message box while keeping the command's JSON contract. */
 export function renderTerminalMessage(value: Json, columns: number, failed = false): string {
   if (value === null) return '';

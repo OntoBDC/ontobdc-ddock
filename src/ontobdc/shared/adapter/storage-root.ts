@@ -12,7 +12,7 @@ const CONTAINER_RECORD = 'storage_container_defined';
 /** The folder the container was made in: its name is the one the command says, which is not always the one the person typed. */
 const CREATED_RECORD = 'workspace_container_created';
 /** Where Python itself looks for the root when no folder was mounted for it. */
-const ROOT_PATH = '/storage';
+export const ROOT_PATH = '/storage';
 const METADATA_DIRECTORY = '.__ontobdc__';
 const CONTAINER_METADATA_FILE = 'container.ttl';
 const STORAGE_METADATA_FILE = 'storage.ttl';

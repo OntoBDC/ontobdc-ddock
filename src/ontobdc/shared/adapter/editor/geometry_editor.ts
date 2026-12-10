@@ -43,7 +43,7 @@ export default function geometryEditor({ value, label, owner = '', field = '' }:
     if (values.length === 0) {
       const none = document.createElement('span');
       none.className = 'entity-empty';
-      none.textContent = '—';
+      none.textContent = '-';
       shown.replaceChildren(none);
       return;
     }

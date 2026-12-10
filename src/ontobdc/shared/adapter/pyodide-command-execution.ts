@@ -1,4 +1,6 @@
+import { translate } from '@/ontobdc/shared/plugin/i18n';
 import { runPythonCommand, waitForPythonReady } from '@/ontobdc/shared/adapter/command';
+import { commandNeedsContainer } from '@/ontobdc/shared/adapter/python-sync';
 import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
 import type { CommandExecutionResult, Json } from '@/ontobdc/shared/domain/model/command-execution';
 import { CommandExecutionAdapter } from '@/ontobdc/shared/domain/port/command-execution';
@@ -23,8 +25,9 @@ const jsonOf = (text: string): Json => {
 export class PyodideCommandExecutionAdapter extends CommandExecutionAdapter {
   async execute(requestId: string, command: string, argv: string[], container?: 'none'): Promise<CommandExecutionResult> {
     const folder = ContainerRepository.getInstance().get()?.folder;
-    // A command that needs no container still has to run somewhere: in an empty directory, which is gone when it ends.
-    if (!folder && container !== 'none') throw new Error('No container is open, so there is nowhere to run the command.');
+    // With no container open, only a command that needs none (`ontobdc container --list`, `ontobdc --help`) runs, in an empty directory
+    // that is gone when it ends. Any other is refused, in the words of the interface: it would fail in there with a code and nothing else.
+    if (!folder && container !== 'none' && commandNeedsContainer(argv)) throw new Error(translate('command.noContainer'));
 
     await waitForPythonReady();
     const mount = folder ? { path: `/storage/${folder.name}`, handle: folder } : { path: NO_CONTAINER_DIRECTORY };

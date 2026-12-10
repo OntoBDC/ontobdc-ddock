@@ -12,4 +12,6 @@ export interface ExplorerFileOpenHandlerPort {
 export type ExplorerFileOpenRequest = {
   /** The path of the file selected in the explorer. */
   item: string;
+  /** The original is opened, not the alternative that is opened in its place. */
+  original?: boolean;
 };

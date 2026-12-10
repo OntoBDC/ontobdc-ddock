@@ -1,6 +1,8 @@
+import { containerTitle } from '@/ontobdc/shared/adapter/container-title';
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import { ContextRepository } from '@/ontobdc/shared/adapter/context';
 import { runFeatureMessageQuery, waitForPythonReady } from '@/ontobdc/shared/adapter/command';
+import { Config } from '@/ontobdc/shared/adapter/config';
 import { getLocale } from '@/ontobdc/shared/plugin/i18n';
 import { CONTAINER_REFRESH_COMMAND } from '@/ontobdc/shared/domain/model/container-command';
 import type { ContainerOpened } from '@/ontobdc/shared/domain/model/container';
@@ -9,9 +11,9 @@ import type {
   PythonFeatureDevice,
   PythonFeatureEnvironment,
 } from '@/ontobdc/shared/domain/model/python-command';
+import { isMobile } from '@/ontobdc/shared/adapter/viewport';
 
 const CONTAINER_OPENED = 'presentation.container.opened';
-const MOBILE_VIEWPORT = '(max-width: 768px)';
 
 export class OnContainerLocalOpened {
   static readonly METADATA: ListenerMetadata = {
@@ -42,24 +44,26 @@ export class OnContainerLocalOpened {
       command: CONTAINER_REFRESH_COMMAND,
     });
 
-    await this.publishContainerOpenedMessage(container.name);
+    await this.publishContainerOpenedMessage(container);
   }
 
-  private async publishContainerOpenedMessage(name: string): Promise<void> {
-    const device: PythonFeatureDevice = window.matchMedia(MOBILE_VIEWPORT).matches ? 'Mobile' : 'Desktop';
+  private async publishContainerOpenedMessage(container: ContainerOpened): Promise<void> {
+    const description = container.inspect.content.description?.trim();
+    const device: PythonFeatureDevice = isMobile() ? 'Mobile' : 'Desktop';
     const environment: PythonFeatureEnvironment = 'Browser';
 
     await waitForPythonReady();
-    const { text } = await runFeatureMessageQuery(
+    const language = getLocale();
+    const { messages } = await runFeatureMessageQuery(
       OnContainerLocalOpened.METADATA.id,
       CONTAINER_OPENED,
       device,
       environment,
-      getLocale(),
-      { access: 'local', name },
+      language,
+      { access: Config.lang('accessLocal', language), name: containerTitle(container), ...(description ? { description } : {}) },
     );
-    if (text === null) return;
+    if (messages === null) return;
 
-    eventBus.publish('presentation.assistant.message.sent', OnContainerLocalOpened.METADATA.id, { text });
+    for (const message of messages) eventBus.publish('presentation.assistant.reply.requested', OnContainerLocalOpened.METADATA.id, { text: message.text, options: message.options });
   }
 }

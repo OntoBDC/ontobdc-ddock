@@ -108,7 +108,7 @@ export class ExplorerFileOpenMachine implements ExplorerFileOpenHandlerPort {
       requestId,
       state,
       etl: this.etl,
-      parameters: { item: this.request.item },
+      parameters: { item: this.request.item, original: this.request.original ? 'true' : undefined },
     });
   }
 

@@ -1,6 +1,6 @@
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
-import type { CommandQueueItem, CommandQueueSnapshot, CommandQueueStatus } from '@/ontobdc/shared/domain/model/command-queue';
+import type { CommandQueueItem, CommandQueueSnapshot, CommandQueueStatus, RemoteCommandsSnapshot } from '@/ontobdc/shared/domain/model/command-queue';
 import { translate, type MessageKey } from '@/ontobdc/shared/plugin/i18n';
 
 const STATUS_LABEL: Record<CommandQueueStatus, MessageKey> = {
@@ -39,8 +39,9 @@ if (import.meta.hot) import.meta.hot.dispose(() => {
 
 /**
  * The queue tab. It only shows: the command the runtime is running, the ones
- * waiting for it, and how each one ended. It runs nothing and publishes nothing
- * but the request for the queue as it is when it is mounted.
+ * waiting for it, and how each one ended, and with them the commands that run at a
+ * server, which do not wait for the runtime. It runs nothing and publishes nothing
+ * but the request for the queues as they are when it is mounted.
  */
 export default function makeQueue(): Mountable {
   const root = document.createElement('div');
@@ -48,6 +49,7 @@ export default function makeQueue(): Mountable {
   root.innerHTML = '<div class="command-queue-output" id="command-queue-output"></div>';
   const output = root.querySelector<HTMLDivElement>('#command-queue-output');
   let lastSnapshot: CommandQueueSnapshot = { running: null, waiting: [], finished: [] };
+  let remote: RemoteCommandsSnapshot = { running: [], finished: [] };
 
   const render = (snapshot: CommandQueueSnapshot): void => {
     if (!output) return;
@@ -55,8 +57,9 @@ export default function makeQueue(): Mountable {
     output.replaceChildren();
     const items: CommandQueueItem[] = [
       ...(snapshot.running ? [snapshot.running] : []),
+      ...remote.running,
       ...snapshot.waiting,
-      ...snapshot.finished,
+      ...inOrderOfStart(snapshot.finished, remote.finished),
       ...rejectedHistory,
     ];
     if (items.length === 0) {
@@ -72,6 +75,11 @@ export default function makeQueue(): Mountable {
   const unsubscribe = [
     eventBus.subscribe('presentation.python.queue.changed', ({ payload }) => {
       if (payload) render(payload);
+    }),
+    eventBus.subscribe('presentation.remote.queue.changed', ({ payload }) => {
+      if (!payload) return;
+      remote = payload;
+      render(lastSnapshot);
     }),
     eventBus.subscribe('presentation.main.command.requested', ({ payload }) => {
       if (!payload) return;
@@ -97,11 +105,12 @@ export default function makeQueue(): Mountable {
     }),
   ];
   const intervalId: number = window.setInterval(() => {
-    if (lastSnapshot.running === null) return;
+    if (lastSnapshot.running === null && remote.running.length === 0) return;
     render(lastSnapshot);
   }, 1000);
   // The panel may be mounted after the queue already holds something.
   eventBus.publish('presentation.python.queue.requested', 'queue');
+  eventBus.publish('presentation.remote.queue.requested', 'queue');
 
   return {
     element: root,
@@ -111,6 +120,16 @@ export default function makeQueue(): Mountable {
       root.remove();
     },
   };
+}
+
+/** The commands that are over, those of the runtime and those that ran at a server, each in the order it started in. */
+function inOrderOfStart(runtime: CommandQueueItem[], server: CommandQueueItem[]): CommandQueueItem[] {
+  const merged = [...runtime];
+  for (const item of server) {
+    const later = merged.findIndex((other) => (other.startedAt ?? 0) > (item.startedAt ?? 0));
+    merged.splice(later < 0 ? merged.length : later, 0, item);
+  }
+  return merged;
 }
 
 function queueRow(item: CommandQueueItem): HTMLElement {

@@ -13,6 +13,9 @@
  * The Pyodide distribution comes from its GitHub release tarball (cached in
  * .cache/). Re-running is a no-op while the manifest is unchanged, unless
  * `--force` is given.
+ *
+ * An application whose commands run at the server (`override.runtime` is `server`) has no Python in the browser: there is nothing
+ * to vendor, and the script says so and ends.
  */
 import { createHash } from 'node:crypto';
 import { execFileSync } from 'node:child_process';
@@ -21,6 +24,12 @@ import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
 import { buildLocalWheels } from './local-wheels.mjs';
+import { runtimeMode } from './runtime-mode.mjs';
+
+if (runtimeMode() === 'server') {
+  console.log('[python] override.runtime is server: the browser has no Python, so there is no runtime to vendor.');
+  process.exit(0);
+}
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const MANIFEST_PATH = join(ROOT, 'python', 'manifest.json');

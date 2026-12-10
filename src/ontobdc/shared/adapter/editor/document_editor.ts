@@ -40,7 +40,7 @@ export default function documentEditor({ value, label, owner = '', field = '' }:
   root.append(name, choose, clear);
 
   const draw = (): void => {
-    name.textContent = current ? documentTitle(current) ?? current : '—';
+    name.textContent = current ? documentTitle(current) ?? current : '-';
     name.title = current;
     name.classList.toggle('entity-empty', current === '');
     clear.hidden = current === '';

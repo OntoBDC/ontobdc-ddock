@@ -1,4 +1,5 @@
 import { isEntryName, segmentsOf } from '@/ontobdc/shared/adapter/container-entries';
+import { containerOriginOf, type ContainerOrigin } from '@/ontobdc/shared/adapter/container-origin';
 
 type Entry = { parent: FileSystemDirectoryHandle; name: string; kind: 'file' | 'directory' };
 
@@ -11,10 +12,19 @@ const isNotFound = (error: unknown): boolean => error instanceof DOMException &&
  * a path means, and what is not valid, is decided in one place.
  */
 export class ContainerFileRepository {
-  constructor(private readonly root: FileSystemDirectoryHandle) {}
+  /**
+   * `origin` is where the files the folder does not hold come from, and `prefix` the path of this directory in the
+   * folder the origin knows. A repository made here has none: it reads only what is in the directory.
+   */
+  constructor(
+    private readonly root: FileSystemDirectoryHandle,
+    private readonly origin?: ContainerOrigin,
+    private readonly prefix: string = '',
+  ) {}
 
+  /** The repository of the folder, reading from the origin the folder has, if it has one. */
   static of(root: FileSystemDirectoryHandle): ContainerFileRepository {
-    return new ContainerFileRepository(root);
+    return new ContainerFileRepository(root, containerOriginOf(root));
   }
 
   /** The folder itself, for what has to hand it over (the runtime mounts it). */
@@ -28,14 +38,30 @@ export class ContainerFileRepository {
     for (const segment of path === '' ? [] : segmentsOf(path)) {
       directory = options.create ? await directory.getDirectoryHandle(segment, { create: true }) : await directory.getDirectoryHandle(segment);
     }
-    return new ContainerFileRepository(directory);
+    return new ContainerFileRepository(directory, this.origin, path === '' ? this.prefix : `${this.prefix}${segmentsOf(path).join('/')}/`);
   }
 
-  /** The file at the path, as the browser reads it. */
+  /**
+   * Makes the directory at the path, in a directory that is there. Says whether it did: a file or a directory that is
+   * already there is left as it is, and the answer is false.
+   */
+  async createDirectory(path: string): Promise<boolean> {
+    const segments = segmentsOf(path);
+    const name = segments.at(-1);
+    if (!name) throw new Error(`Invalid directory path: ${path}`);
+    const parent = await this.parentOf(segments);
+    const taken = (open: () => Promise<unknown>): Promise<boolean> => open().then(() => true, () => false);
+    if ((await taken(() => parent.getFileHandle(name))) || (await taken(() => parent.getDirectoryHandle(name)))) return false;
+    await parent.getDirectoryHandle(name, { create: true });
+    return true;
+  }
+
+  /** The file at the path, as the browser reads it; the origin of the folder makes it be there first. */
   async file(path: string): Promise<File> {
     const segments = path.split('/').filter(Boolean);
     const name = segments.at(-1);
     if (!name) throw new Error(`Invalid file path: ${path}`);
+    await this.origin?.ensure(`${this.prefix}${segments.join('/')}`);
     const parent = await this.parentOf(segments);
     return await (await parent.getFileHandle(name)).getFile();
   }

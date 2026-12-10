@@ -19,3 +19,12 @@ export type CommandQueueSnapshot = {
   waiting: CommandQueueItem[];
   finished: CommandQueueItem[];
 };
+
+/**
+ * The commands that run at a server, not on the interpreter of the runtime: they do not wait for its turn, so
+ * several may run at once, and they are shown beside the queue of the runtime.
+ */
+export type RemoteCommandsSnapshot = {
+  running: CommandQueueItem[];
+  finished: CommandQueueItem[];
+};

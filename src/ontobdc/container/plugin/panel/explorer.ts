@@ -1,10 +1,14 @@
-import { createActionMenu, runAction, type ActionMenuTable } from '@/ontobdc/shared/adapter/action-menu';
+import { onOpenGesture } from '@/ontobdc/shared/adapter/viewport';
+import { fileActions } from '@/ontobdc/shared/adapter/file-actions';
+import { createActionMenu, runAction, type ActionMenuOption, type ActionMenuTable } from '@/ontobdc/shared/adapter/action-menu';
 import { activePanelId, describePanel } from '@/ontobdc/shared/adapter/active-panel';
+import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { tagNodesOf } from '@/ontobdc/shared/adapter/entity-tags';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
-import { DELETE_ICON, NEW_ICON, OPEN_ICON, REFRESH_ICON, RELATE_ICON, RENAME_ICON, UPLOAD_ICON } from '@/ontobdc/shared/adapter/menu-icons';
+import { DELETE_ICON, NEW_FOLDER_ICON, NEW_ICON, OPEN_ICON, REFRESH_ICON, RELATE_ICON, RENAME_ICON, UPLOAD_ICON } from '@/ontobdc/shared/adapter/menu-icons';
 import { createViewToggle } from '@/ontobdc/shared/adapter/view-toggle';
+import { alternativeFiles } from '@/ontobdc/shared/adapter/alternative-files';
 import { createThumbnails, extensionLabel, isImageFile } from '@/ontobdc/shared/adapter/file-thumbnails';
 import { createHistoryView } from '@/ontobdc/shared/adapter/history-view';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
@@ -40,9 +44,16 @@ const ITEM_MENU: Record<ExplorerGroupId, ActionMenuTable> = {
   history: [],
 };
 
+/**
+ * The entry of the menu of a file that has an alternative that is opened in its place: it opens the file itself. A file that has none has no
+ * such entry, as what is opened is already the file.
+ */
+const OPEN_ORIGINAL: ActionMenuOption = { id: 'open-original', label: 'explorer.menu.openOriginal', icon: OPEN_ICON, event: 'presentation.explorer.file.original.requested' };
+
 /** The actions of a group, in the order its ⋯ menu shows them; a group with none shows no ⋯. */
 const GROUP_MENU: Record<ExplorerGroupId, ActionMenuTable> = {
   files: [
+    { id: 'new-folder', label: 'explorer.menu.newFolder', icon: NEW_FOLDER_ICON, event: 'presentation.explorer.folder.create.requested' },
     { id: 'upload', label: 'explorer.menu.upload', icon: UPLOAD_ICON, event: 'presentation.explorer.file.upload.requested' },
     { id: 'refresh', label: 'explorer.menu.refresh', icon: REFRESH_ICON, event: 'presentation.container.refresh.requested' },
   ],
@@ -53,8 +64,9 @@ const GROUP_MENU: Record<ExplorerGroupId, ActionMenuTable> = {
   ],
 };
 
-/** The actions of a directory, in the order its ⋯ menu shows them: it takes uploads, and can be renamed and deleted. */
+/** The actions of a directory, in the order its ⋯ menu shows them: it takes folders and uploads, and can be renamed and deleted. */
 const DIRECTORY_MENU: ActionMenuTable = [
+  { id: 'new-folder', label: 'explorer.menu.newFolder', icon: NEW_FOLDER_ICON, event: 'presentation.explorer.folder.create.requested' },
   { id: 'upload', label: 'explorer.menu.upload', icon: UPLOAD_ICON, event: 'presentation.explorer.file.upload.requested' },
   { id: 'rename', label: 'explorer.menu.rename', icon: RENAME_ICON, shortcut: 'explorer.menu.shortcut.rename', event: 'presentation.explorer.file.rename.requested' },
   { id: 'delete', label: 'explorer.menu.delete', icon: DELETE_ICON, shortcut: 'explorer.menu.shortcut.delete', event: 'presentation.explorer.file.delete.requested' },
@@ -123,10 +135,25 @@ export default function makeExplorer(): Mountable {
   let filesNodes: ExplorerNode[] = [];
   const thumbnails = createThumbnails();
 
-  const openActionsMenu = (anchor: HTMLButtonElement, group: ExplorerGroupId, node: ExplorerNode, item: string, isDirectory: boolean): void => {
+  /** The menu of a file, with the entry that opens its original after Open when the container has an alternative to open in its place. */
+  const fileMenu = async (item: string): Promise<ActionMenuTable> => {
+    const folder = ContainerRepository.getInstance().get()?.folder;
+    const [open, ...rest] = ITEM_MENU.files;
+    const added: ActionMenuOption[] = fileActions(item).map((action) => ({
+      id: action.id,
+      label: action.label,
+      icon: action.icon,
+      event: 'presentation.explorer.file.action.requested',
+      data: { action: action.id },
+    }));
+    const original: ActionMenuOption[] = folder && (await alternativeFiles(folder)).view(item) !== undefined ? [OPEN_ORIGINAL] : [];
+    return [open, ...original, ...added, ...rest];
+  };
+
+  const openActionsMenu = async (anchor: HTMLButtonElement, group: ExplorerGroupId, node: ExplorerNode, item: string, isDirectory: boolean): Promise<void> => {
     if (isDirectory && group === 'tags') moreMenu.show(anchor, TAG_MENU, { tag: node.name });
     else if (isDirectory) moreMenu.show(anchor, DIRECTORY_MENU, { path: item, item });
-    else moreMenu.show(anchor, ITEM_MENU[group], node.entity ?? { item });
+    else moreMenu.show(anchor, group === 'files' ? await fileMenu(item) : ITEM_MENU[group], node.entity ?? { item });
   };
 
   /** What the tab that is active in the surface shows, as far as the explorer lists it: a file by its path, an entity by its global id. */
@@ -230,7 +257,7 @@ export default function makeExplorer(): Mountable {
         moreMenu.close();
       });
 
-      // A tag opens with a double click, as an entity does.
+      // A tag opens with a double click, as an entity does; on a phone a tap expands it, and the menu of its actions opens it.
       if (isDirectory && group === 'tags') {
         button.addEventListener('dblclick', () => {
           select(item);
@@ -239,7 +266,7 @@ export default function makeExplorer(): Mountable {
       }
 
       if (!isDirectory && ITEM_MENU[group].length > 0) {
-        button.addEventListener('dblclick', () => {
+        onOpenGesture(button, () => {
           select(item);
           runAction(SOURCE, ITEM_MENU[group], 'open', node.entity ?? { item: path });
         });
@@ -248,7 +275,11 @@ export default function makeExplorer(): Mountable {
       more.addEventListener('click', (event) => {
         event.stopPropagation();
         if (moreMenu.isOpen()) { moreMenu.close(); return; }
-        openActionsMenu(more, group, node, path, isDirectory);
+        // What the container says of the alternatives of the file is read before the menu opens; if it cannot be read, that is what is told.
+        openActionsMenu(more, group, node, path, isDirectory).catch((error: unknown) => {
+          console.error('The menu of the file could not be opened.', error);
+          eventBus.publish('presentation.exception.listener.raised', SOURCE, { message: `The menu of ${path} could not be opened: ${error instanceof Error ? error.message : String(error)}` });
+        });
       });
 
       // Only a directory of the files takes uploads, and only an item with actions has a menu.

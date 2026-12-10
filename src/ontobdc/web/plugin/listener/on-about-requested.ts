@@ -36,12 +36,20 @@ export class OnAboutRequested {
    * of Pyodide) which version of each package it holds, then publishes
    * `presentation.main.about.found` with them. A package that is not installed has
    * a null version. Asked every time: the runtime is the truth, and it is cheap.
+   *
+   * When the runtime cannot say (the one at a server, before the person logs in to it), the menu is told why with
+   * `presentation.main.about.failed`, and the error goes on to be raised.
    */
   async run(): Promise<void> {
-    await waitForPythonReady();
-    const { versions } = await runPackageVersionsQuery(SOURCE, OnAboutRequested.packages().map(({ name }) => name));
-    eventBus.publish('presentation.main.about.found', SOURCE, {
-      packages: OnAboutRequested.packages().map(({ name, label }) => ({ name, label, version: versions[name] ?? null })),
-    });
+    try {
+      await waitForPythonReady();
+      const { versions } = await runPackageVersionsQuery(SOURCE, OnAboutRequested.packages().map(({ name }) => name));
+      eventBus.publish('presentation.main.about.found', SOURCE, {
+        packages: OnAboutRequested.packages().map(({ name, label }) => ({ name, label, version: versions[name] ?? null })),
+      });
+    } catch (error) {
+      eventBus.publish('presentation.main.about.failed', SOURCE, { message: error instanceof Error ? error.message : String(error) });
+      throw error;
+    }
   }
 }

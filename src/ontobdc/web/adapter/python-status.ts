@@ -1,4 +1,5 @@
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
+import { Runtime } from '@/ontobdc/shared/adapter/runtime';
 
 /** Mount a runtime indicator; return cleanup for all its subscriptions. */
 export function mountPythonStatus(host: HTMLElement): () => void {
@@ -8,7 +9,7 @@ export function mountPythonStatus(host: HTMLElement): () => void {
   indicator.setAttribute('aria-live', 'polite');
   const STAGES = { runtime: 'loading the runtime', packages: 'loading the packages', wheels: 'installing the packages of the project' } as const;
   const update = (connected: boolean, stage?: keyof typeof STAGES): void => {
-    const label = `Pyodide: ${connected ? 'connected' : stage ? STAGES[stage] : 'disconnected'}`;
+    const label = `${Runtime.isServer() ? 'Server' : 'Pyodide'}: ${connected ? 'connected' : stage ? STAGES[stage] : 'disconnected'}`;
     indicator.dataset.state = connected ? 'connected' : stage ? 'loading' : 'unplugged';
     indicator.title = label;
     indicator.setAttribute('aria-label', label);

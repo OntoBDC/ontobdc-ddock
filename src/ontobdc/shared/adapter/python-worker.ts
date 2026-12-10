@@ -2,6 +2,7 @@
 import type { PyodideAPI } from 'pyodide';
 import { MountSession, type RuntimeFs } from './python-mount';
 import { commandForcesPull, commandWritesToMount } from './python-sync';
+import type { PythonCommandUtterancesResult } from '@/ontobdc/shared/domain/model/python-command';
 import type { PythonWorkerRequest, PythonWorkerResponse } from '@/ontobdc/shared/domain/model/python-message';
 
 const pythonBase = new URL(`${import.meta.env.BASE_URL}python/`, self.location.origin).href;
@@ -254,11 +255,24 @@ async function run(request: Extract<PythonWorkerRequest, { type: 'run' }>): Prom
   }
 }
 
+/** A message as `first_message` of brasidatacenter gives it. */
+type FeatureMessageAnswer = {
+  text: string;
+  options: {
+    label: string;
+    icon: string;
+    event: string;
+    initially_enabled: boolean;
+    enabled_after: string[];
+    disabled_after: string[];
+  }[];
+};
+
 /** Looks up the feature ontology directly: no container mount, no CWD/argv. */
 const RUN_FEATURE_MESSAGE = `
 import json
 from brasidatacenter.tool.adapter.feature_message import first_message
-json.dumps({"text": first_message(IDENTIFIER, DEVICE, ENVIRONMENT, LANGUAGE, PARAMETERS)})
+json.dumps({"messages": first_message(IDENTIFIER, DEVICE, ENVIRONMENT, LANGUAGE, PARAMETERS)})
 `;
 
 async function runFeatureMessage(request: Extract<PythonWorkerRequest, { type: 'feature-message' }>): Promise<void> {
@@ -273,8 +287,19 @@ async function runFeatureMessage(request: Extract<PythonWorkerRequest, { type: '
     const pyParameters = python.toPy(parameters ?? {});
     python.globals.set('PARAMETERS', pyParameters);
     try {
-      const result = JSON.parse(String(await python.runPythonAsync(RUN_FEATURE_MESSAGE))) as { text: string | null };
-      const message: PythonWorkerResponse = { type: 'feature-message-result', requestId, text: result.text };
+      const result = JSON.parse(String(await python.runPythonAsync(RUN_FEATURE_MESSAGE))) as { messages: FeatureMessageAnswer[] | null };
+      const messages = result.messages?.map((answer) => ({
+        text: answer.text,
+        options: answer.options.map((option) => ({
+          label: option.label,
+          icon: option.icon,
+          event: option.event,
+          initiallyEnabled: option.initially_enabled,
+          enabledAfter: option.enabled_after,
+          disabledAfter: option.disabled_after,
+        })),
+      })) ?? null;
+      const message: PythonWorkerResponse = { type: 'feature-message-result', requestId, messages };
       self.postMessage(message);
     } finally {
       python.globals.delete('IDENTIFIER');
@@ -283,6 +308,38 @@ async function runFeatureMessage(request: Extract<PythonWorkerRequest, { type: '
       python.globals.delete('LANGUAGE');
       python.globals.delete('PARAMETERS');
       pyParameters.destroy();
+    }
+  } catch (error) {
+    const message: PythonWorkerResponse = {
+      type: 'command-failed', requestId,
+      message: error instanceof Error ? error.message : String(error),
+    };
+    self.postMessage(message);
+  }
+}
+
+/** Looks up the usage ontology directly: no container mount, no CWD/argv. */
+const RUN_COMMAND_UTTERANCES = `
+import json
+from brasidatacenter.tool.adapter.interpretation_usage import greeting_utterances, interpretation_utterances
+json.dumps({"utterances": [
+    {"interpretation": item["interpretation"], "label": item["label"], "commandId": item["command_id"], "commandLine": item["command_line"], "parameters": item["parameters"], "utterance": item["utterance"]}
+    for item in interpretation_utterances(LANGUAGE)
+], "greetings": greeting_utterances(LANGUAGE)})
+`;
+
+async function runCommandUtterances(request: Extract<PythonWorkerRequest, { type: 'command-utterances' }>): Promise<void> {
+  const { requestId, language } = request;
+  try {
+    if (!runtime) throw new Error('Python has not been started by the layout.');
+    const python = await runtime;
+    python.globals.set('LANGUAGE', language);
+    try {
+      const { utterances, greetings } = JSON.parse(String(await python.runPythonAsync(RUN_COMMAND_UTTERANCES))) as Pick<PythonCommandUtterancesResult, 'utterances' | 'greetings'>;
+      const message: PythonWorkerResponse = { type: 'command-utterances-result', requestId, utterances, greetings };
+      self.postMessage(message);
+    } finally {
+      python.globals.delete('LANGUAGE');
     }
   } catch (error) {
     const message: PythonWorkerResponse = {
@@ -361,6 +418,8 @@ self.onmessage = ({ data }: MessageEvent<PythonWorkerRequest>) => {
   } else if (data.type === 'feature-message') {
     // Shares the same single interpreter, so it is serialized too.
     queue = queue.then(() => runFeatureMessage(data));
+  } else if (data.type === 'command-utterances') {
+    queue = queue.then(() => runCommandUtterances(data));
   } else if (data.type === 'package-versions') {
     queue = queue.then(() => runPackageVersions(data));
   } else if (data.type === 'invalidate') {

@@ -15,14 +15,14 @@ const ontobdcBrand: Brand = { plain: 'Onto', colored: 'BDC', color: '#00c8e8' };
 type ConfigDocument = Record<string, unknown>;
 
 /** The config files of the addons; each one overrides only the keys it declares. */
-const addonSources = import.meta.glob<string>('@/addon/*/asset/config.yaml', {
+const addonSources = import.meta.glob<string>('@/addon/*/ddock/asset/config.yaml', {
   query: '?raw',
   import: 'default',
   eager: true,
 });
 
-/** The logos of the addons, so the one named by `override.addon` can replace the core logo. */
-const addonLogos = import.meta.glob<string>('@/addon/*/asset/logo-system.png', {
+/** The logos of the addons, so the one named by `override.logo` can replace the core logo. */
+const addonLogos = import.meta.glob<string>('@/addon/*/ddock/asset/logo-system.png', {
   query: '?url',
   import: 'default',
   eager: true,
@@ -47,12 +47,12 @@ function overridden(base: ConfigDocument, override: ConfigDocument): ConfigDocum
 
 let loaded: ConfigDocument | undefined;
 
-/** The name of the addon that goes last, from the `override.addon` key of the core config. */
+/** The name of the addon that goes last, from the `override.logo` key of the core config. */
 function activeAddon(document: ConfigDocument): string | undefined {
   const override = document['override'];
-  const value = isDocument(override) ? override['addon'] : undefined;
+  const value = isDocument(override) ? override['logo'] : undefined;
   if (value === undefined) return undefined;
-  if (typeof value !== 'string' || !value.trim()) throw new Error('The config has no addon name at "override.addon".');
+  if (typeof value !== 'string' || !value.trim()) throw new Error('The config has no addon name at "override.logo".');
   return value;
 }
 
@@ -70,9 +70,9 @@ function commandAddons(document: ConfigDocument): string[] {
 function mergeOrder(paths: string[], active: string | undefined): string[] {
   const sorted = [...paths].sort();
   if (active === undefined) return sorted;
-  const named = `/addon/${active}/asset/config.yaml`;
+  const named = `/addon/${active}/ddock/asset/config.yaml`;
   const last = sorted.filter((path) => path.includes(named));
-  if (last.length === 0) throw new Error(`The config asks for the addon "${active}", which has no asset/config.yaml.`);
+  if (last.length === 0) throw new Error(`The config asks for the addon "${active}", which has no ddock/asset/config.yaml.`);
   return [...sorted.filter((path) => !path.includes(named)), ...last];
 }
 
@@ -108,8 +108,54 @@ function brandAt(path: string, fallback: string): string {
   return value;
 }
 
-/** The values of `asset/config.yaml` with the addons' on top — the one named by `override.addon` last — asked by their dotted path: `server.url`. */
+/** The values of `asset/config.yaml` with the addons' on top — the one named by `override.logo` last — asked by their dotted path: `server.url`. */
 export class Config {
+  /** The text at the path; it has to be there and not be blank. */
+  static text(path: string): string {
+    const value = valueAt(path);
+    if (typeof value !== 'string' || !value.trim()) throw new Error(`The config has no text at "${path}".`);
+    return value;
+  }
+
+  /** The number at the path; it has to be there and be a number. */
+  static number(path: string): number {
+    const value = valueAt(path);
+    if (typeof value !== 'number' || !Number.isFinite(value)) throw new Error(`The config has no number at "${path}".`);
+    return value;
+  }
+
+  /**
+   * The text the config gives to a placeholder of a message, in the language: `lang.<name>.<language>`; it has to be
+   * there and not be blank.
+   */
+  static lang(name: string, language: string): string {
+    const texts = valueAt(`lang.${name}`);
+    if (!isDocument(texts)) throw new Error(`The config has no texts at "lang.${name}".`);
+    const text = texts[language];
+    if (typeof text !== 'string' || !text.trim()) throw new Error(`The config has no text at "lang.${name}.${language}".`);
+    return text;
+  }
+
+  /**
+   * The word the application calls a thing by, with the articles it is used with, in the language: `lang.<name>.<language>`, a record
+   * with a text for each of the forms the messages write (`the_kind`, `of_the_kind`, `a_kind`…). The brand gives them, because the
+   * article follows the gender of the word and the application does not know it. A form has to be there; only `o`, the
+   * vowel of the gender, may be blank, as it is in English.
+   */
+  static noun(name: string, language: string, forms: readonly string[], blankAllowed: readonly string[]): Record<string, string> {
+    const record = valueAt(`lang.${name}.${language}`);
+    if (!isDocument(record)) throw new Error(`The config has no forms at "lang.${name}.${language}".`);
+    const result: Record<string, string> = {};
+    for (const form of forms) {
+      const text = record[form];
+      if (typeof text !== 'string' || (!text.trim() && !blankAllowed.includes(form))) {
+        throw new Error(`The config has no text at "lang.${name}.${language}.${form}".`);
+      }
+      result[form] = text;
+    }
+    return result;
+  }
+
   /** The URL at the path; it has to be there and to be an absolute http or https address. */
   static url(path: string): string {
     const value = valueAt(path);
@@ -149,10 +195,10 @@ export class Config {
     return [...commandAddonNames];
   }
 
-  /** The URL of `asset/logo-system.png`: the addon's own, when the addon named by `override.addon` has one; the core one otherwise. */
+  /** The URL of `asset/logo-system.png`: the addon's own, when the addon named by `override.logo` has one; the core one otherwise. */
   static logo(): string {
     if (activeAddonName === undefined) return coreLogo;
-    const named = `/addon/${activeAddonName}/asset/logo-system.png`;
+    const named = `/addon/${activeAddonName}/ddock/asset/logo-system.png`;
     const path = Object.keys(addonLogos).find((key) => key.includes(named));
     return path === undefined ? coreLogo : addonLogos[path];
   }

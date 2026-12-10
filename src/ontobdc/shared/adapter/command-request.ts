@@ -51,8 +51,8 @@ export function requestCommand(command: string, source: string, options: { conta
 const textOf = (value: unknown): string => (typeof value === 'string' ? value.trim() : '');
 
 /**
- * Why a command failed, in the words it left: what it wrote on its error output, else the description or
- * error of its answer, else the message of the failure ("The command exited with code 1." says little).
+ * Why a command failed, in the words it left: the error of its answer, which is the exception, else the last thing it wrote
+ * on its error output (which can be a warning of a library, and not the cause), else the description of its answer, else the message of the failure ("The command exited with code 1." says little).
  */
 export function failureMessage(error: unknown): string {
   if (!(error instanceof Error)) return String(error);
@@ -61,6 +61,7 @@ export function failureMessage(error: unknown): string {
   const { stderr, stdout } = error.result;
   const answer = typeof stdout === 'object' && stdout !== null && !Array.isArray(stdout) ? stdout : {};
   const content = typeof answer.content === 'object' && answer.content !== null && !Array.isArray(answer.content) ? answer.content : {};
-  const said = textOf(stderr).split('\n').filter(Boolean).at(-1) || textOf(content.error) || textOf(answer.description);
+  const lastLine = (text: string): string | undefined => text.split('\n').filter(Boolean).at(-1);
+  const said = lastLine(textOf(content.error)) || lastLine(textOf(stderr)) || textOf(answer.description);
   return said ? `${error.message} ${said}` : error.message;
 }
