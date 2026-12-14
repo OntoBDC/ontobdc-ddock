@@ -1,6 +1,8 @@
 import { onOpenGesture } from '@/ontobdc/shared/adapter/viewport';
 import { createActionMenu, runAction, type ActionMenuTable } from '@/ontobdc/shared/adapter/action-menu';
+import { entityLabel } from '@/ontobdc/shared/adapter/entity-label';
 import { withEntitiesRead } from '@/ontobdc/shared/adapter/entity-groups';
+import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { NEW_ICON, OPEN_ICON } from '@/ontobdc/shared/adapter/menu-icons';
 import { listSkeleton, watchCommand } from '@/ontobdc/shared/adapter/command-pending';
 import { CONTAINER_ENTITY_COMMAND } from '@/ontobdc/shared/domain/model/container-command';
@@ -75,6 +77,9 @@ export default function makeDatabase(): Mountable {
     item.classList.add('selected');
   };
 
+  /** The name of an entity as the list shows it: written the way its field is, once the facade of its type is known. */
+  const labelOf = (entity: EntityItem): string => entityLabel(entity, EntityRepository.getInstance().facadeOfEntityType(entity.type), getLocale());
+
   const renderEntity = (group: EntityGroup, entity: EntityItem): HTMLLIElement => {
     const item = document.createElement('li');
     item.className = 'tree-node file entity';
@@ -83,7 +88,7 @@ export default function makeDatabase(): Mountable {
     const row = document.createElement('div');
     row.className = 'tree-row';
     row.style.setProperty('--depth', '0');
-    const label = entity.name || entity.id;
+    const label = labelOf(entity);
 
     const button = document.createElement('button');
     button.type = 'button';
@@ -211,6 +216,37 @@ export default function makeDatabase(): Mountable {
     }
     root.replaceChildren(...sections);
     applyTranslations(root);
+    askFacades();
+  };
+
+  /**
+   * The names of the entities of the open group are written the way their fields are, which the facade of their type says: it is
+   * asked for once a type, when the group shows, and the names are written again when it arrives.
+   */
+  const askedFacades = new Set<string>();
+  const askFacades = (): void => {
+    const repository = EntityRepository.getInstance();
+    const open = groups.find((group) => group.id === openGroup);
+    for (const type of new Set((open?.items ?? []).map((item) => item.type))) {
+      if (!type || askedFacades.has(type) || repository.facadeOfEntityType(type) || repository.hasNoFacadeForEntityType(type)) continue;
+      askedFacades.add(type);
+      eventBus.publish('presentation.entity.facade.requested', SOURCE, { entityType: type });
+    }
+  };
+
+  /** Writes the names again where they are: the row that is selected and the menu that is open stay as they were. */
+  const relabel = (): void => {
+    const entities = new Map(groups.flatMap((group) => group.items).map((entity) => [entity.id, entity]));
+    for (const item of root.querySelectorAll<HTMLLIElement>('li.entity')) {
+      const entity = entities.get(item.dataset.id ?? '');
+      if (!entity) continue;
+      const label = labelOf(entity);
+      const button = item.querySelector<HTMLButtonElement>('.tree-item');
+      const more = item.querySelector<HTMLButtonElement>('.tree-more');
+      if (!button || !more) throw new Error(`The row of the entity ${entity.id} has no name or menu button.`);
+      button.textContent = label;
+      more.setAttribute('aria-label', translate('database.moreActions', { item: label }));
+    }
   };
 
   render();
@@ -226,6 +262,7 @@ export default function makeDatabase(): Mountable {
     eventBus.subscribe('presentation.database.group.activated', ({ payload }) => {
       if (!payload?.group) return;
       openGroup = payload.group;
+      askFacades();
       moreMenu.close();
       for (const more of root.querySelectorAll<HTMLButtonElement>('.tree-group-more')) more.hidden = more.dataset.group !== payload.group;
       for (const sort of root.querySelectorAll<HTMLButtonElement>('.group-sort')) sort.hidden = sort.dataset.group !== payload.group;
@@ -244,6 +281,8 @@ export default function makeDatabase(): Mountable {
       failure = payload?.message ?? '';
       render();
     }),
+    // The facade of a type arrived: the names of its entities are written again.
+    eventBus.subscribe('presentation.entity.facade.found', relabel),
     onLocaleChange(render),
   ];
 

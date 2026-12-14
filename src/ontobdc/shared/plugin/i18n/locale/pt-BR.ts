@@ -67,6 +67,7 @@ export const ptBR: Messages = {
 
   'explorer.title': "{KIND}",
   'table.add': 'Adicionar',
+  'table.columns.add': 'Adicionar coluna',
   'database.empty': 'O banco de dados está vazio',
   'database.failed': 'Não foi possível ler o banco de dados.',
   'database.menu.open': 'Abrir',
@@ -370,6 +371,7 @@ export const ptBR: Messages = {
   'listing.opened': 'A listagem está aberta no quadro principal: {count} encontrado(s).',
   'listing.failed': 'Não foi possível mostrar a listagem: {message}',
   'listing.federated': 'Federado',
+  'listing.federatedBlock': '{ifcClass} federados',
   'queue.empty': 'Nenhum comando.',
   'queue.status.queued': 'na fila',
   'queue.status.running': 'executando',

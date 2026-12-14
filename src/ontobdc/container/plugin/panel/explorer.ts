@@ -1,4 +1,5 @@
 import { onOpenGesture } from '@/ontobdc/shared/adapter/viewport';
+import { EXPLORER_PANEL } from '@/ontobdc/shared/adapter/file-action-panel';
 import { fileActions } from '@/ontobdc/shared/adapter/file-actions';
 import { createActionMenu, runAction, type ActionMenuOption, type ActionMenuTable } from '@/ontobdc/shared/adapter/action-menu';
 import { activePanelId, describePanel } from '@/ontobdc/shared/adapter/active-panel';
@@ -139,7 +140,7 @@ export default function makeExplorer(): Mountable {
   const fileMenu = async (item: string): Promise<ActionMenuTable> => {
     const folder = ContainerRepository.getInstance().get()?.folder;
     const [open, ...rest] = ITEM_MENU.files;
-    const added: ActionMenuOption[] = fileActions(item).map((action) => ({
+    const added: ActionMenuOption[] = fileActions(item, EXPLORER_PANEL).map((action) => ({
       id: action.id,
       label: action.label,
       icon: action.icon,

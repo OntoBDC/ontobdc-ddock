@@ -262,6 +262,8 @@ export function makeHome(): Mountable {
     }),
     eventBus.subscribe('presentation.container.local.opened', clearContainer),
     eventBus.subscribe('presentation.container.remote.opened', clearContainer),
+    // What the project says of itself changed: what was said of it is said again, in its place.
+    eventBus.subscribe('presentation.container.updated', clearContainer),
     eventBus.subscribe('presentation.container.open.failed', ({ payload }) => {
       const reason = payload?.reason;
       const key: MessageKey = reason === 'unsupported' ? 'home.open.unsupported'

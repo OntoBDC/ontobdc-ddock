@@ -44,6 +44,10 @@ export function initAssistant(factories: Record<string, PanelFactory>): () => vo
       if (!mobile || payload?.container !== 'surface') return;
       dockview.getPanel(payload.id)?.api.close();
     });
+    const unsubscribeTitleRequests = eventBus.subscribe('presentation.main.panel.title.requested', ({ payload }) => {
+      if (!payload || !(payload.container === 'assistant' || (mobile && payload.container === 'surface'))) return;
+      dockview.getPanel(payload.id)?.api.setTitle(payload.title);
+    });
     // What the surface says of its active tab, the assistant's tab is none of.
     const activation = mobile
       ? dockview.onDidActivePanelChange((change) => {
@@ -59,6 +63,7 @@ export function initAssistant(factories: Record<string, PanelFactory>): () => vo
     disposeAssistant = () => {
       unsubscribeClosures();
       unsubscribeOpenRequests();
+      unsubscribeTitleRequests();
       dockview.dispose();
     };
     dockview.addPanel({ id: 'assistant', component: 'assistant', title: translate('assistant.tab'), });
@@ -75,6 +80,7 @@ export function initAssistant(factories: Record<string, PanelFactory>): () => vo
       unsubscribeClosures();
       unsubscribeOpenRequests();
       unsubscribeCloseRequests();
+      unsubscribeTitleRequests();
       unsubscribeTheme();
       unsubscribeLocale();
       dockview.dispose();

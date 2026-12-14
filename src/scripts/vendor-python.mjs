@@ -10,16 +10,21 @@
  *                            `localWheels` (copied from this repository)
  *   public/python/wheels.json  the wheel file names, installed in this order
  *
- * The Pyodide distribution comes from its GitHub release tarball (cached in
- * .cache/). Re-running is a no-op while the manifest is unchanged, unless
- * `--force` is given.
+ * The Pyodide distribution comes from its GitHub release tarball, checked against
+ * the manifest's `pyodideSha256` and unpacked into ~/.cache/ontobdc-ddock/pyodide,
+ * out of this folder so that replacing it (`ontobdc ddock --update`) does not
+ * download Pyodide again. A runtime already vendored for the manifest's Pyodide
+ * (its version, hash and packages) is not vendored again, with or without
+ * `--force`, so a build in a container finds what the build of the host left.
+ * Re-running is a no-op while the manifest is unchanged, unless `--force` is given.
  *
  * An application whose commands run at the server (`override.runtime` is `server`) has no Python in the browser: there is nothing
  * to vendor, and the script says so and ends.
  */
 import { createHash } from 'node:crypto';
-import { execFileSync } from 'node:child_process';
+import { spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync, readdirSync } from 'node:fs';
+import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import YAML from 'yaml';
@@ -37,7 +42,12 @@ const MANIFEST_PATH = join(ROOT, 'python', 'manifest.json');
 const SYSTEM_PATH = process.env.SYSTEM_OBDC_PATH ?? join(ROOT, '..', 'system.obdc');
 const OUT = join(ROOT, 'public', 'python');
 const CACHE = join(ROOT, '.cache');
+// Pyodide is ~350 MB to download and ~430 MB unpacked, so it is not kept in `src`: `ontobdc ddock --update` replaces the whole of `src`,
+// `.cache` with it, and a cache there would be downloaded again at every update. This one belongs to the person, and is shared by
+// every checkout of the machine.
+const PYODIDE_CACHE = join(homedir(), '.cache', 'ontobdc-ddock', 'pyodide');
 const STAMP = join(OUT, '.stamp');
+const RUNTIME_STAMP = join(OUT, 'pyodide.stamp');
 const FORCE = process.argv.includes('--force');
 // The loader's files; which of the asm wrappers exists depends on the Pyodide version.
 const CORE_FILES = ['pyodide.mjs', 'pyodide.asm.js', 'pyodide.asm.mjs', 'pyodide.asm.wasm', 'python_stdlib.zip', 'pyodide-lock.json'];
@@ -142,28 +152,76 @@ async function fetchComplete(url, decode) {
   }
 }
 
-async function download(url, dest, expected) {
+/**
+ * Downloads `url` into `dest` unless `dest` is already there (and, given `expected`, has that sha256). What is downloaded is
+ * checked against `expected` before it is written. `announcement` is said when there is something to download.
+ */
+async function download(url, dest, expected, announcement) {
   if (existsSync(dest) && (!expected || sha256(readFileSync(dest)) === expected)) return;
+  if (announcement) console.log(announcement);
   const data = await fetchComplete(url, async (response) => Buffer.from(await response.arrayBuffer()));
-  if (expected && sha256(data) !== expected) throw new Error(`${basename(dest)}: sha256 does not match the manifest`);
+  const actual = sha256(data);
+  if (expected && actual !== expected) throw new Error(`${basename(dest)}: sha256 ${actual} does not match the manifest, which has ${expected}`);
   writeFileSync(dest, data);
+}
+
+/**
+ * Unpacks a `.tar.bz2` into `destination`. When `tar` fails, the error says what `tar` said: left to inherit the output of the
+ * build, its message is not part of the error that is thrown, which would say only that it exited.
+ */
+function extract(archive, destination) {
+  const result = spawnSync('tar', ['-xjf', archive, '-C', destination], { encoding: 'utf8' });
+  if (result.error) throw new Error(`tar could not run to extract ${archive}: ${result.error.message}`, { cause: result.error });
+  if (result.status !== 0) {
+    const ended = result.signal ? `killed by ${result.signal}` : `exit ${result.status}`;
+    throw new Error(`tar could not extract ${archive} into ${destination} (${ended}): ${result.stderr.trim()}`);
+  }
+  if (result.stderr) process.stderr.write(result.stderr);
+}
+
+/**
+ * Whether `public/python/pyodide` already has the runtime that `stamp` stands for: its stamp is there, and so is every file it lists.
+ * A build in a container, which sees the `src` that the host built, is then spared the tarball.
+ */
+function runtimeVendored(stamp) {
+  try {
+    const recorded = JSON.parse(readFileSync(RUNTIME_STAMP, 'utf8'));
+    return recorded.stamp === stamp && recorded.files.every((file) => existsSync(join(OUT, 'pyodide', file)));
+  } catch {
+    return false;
+  }
 }
 
 async function vendorPyodide() {
   const version = manifest.pyodide;
-  const tarball = join(CACHE, `pyodide-${version}.tar.bz2`);
-  if (!existsSync(tarball)) {
-    mkdirSync(CACHE, { recursive: true });
-    console.log(`[python] downloading Pyodide ${version} (~320 MB, one time)…`);
-    await download(`https://github.com/pyodide/pyodide/releases/download/${version}/pyodide-${version}.tar.bz2`, tarball);
+  const expected = manifest.pyodideSha256;
+  if (!expected) throw new Error(`python/manifest.json has no "pyodideSha256": the sha256 of pyodide-${version}.tar.bz2, which the download is checked against`);
+  const runtimeStamp = sha256(JSON.stringify([version, expected, manifest.pyodidePackages]));
+  if (runtimeVendored(runtimeStamp)) {
+    console.log(`[python] Pyodide ${version} already vendored`);
+    return;
   }
+  rmSync(RUNTIME_STAMP, { force: true });
 
-  const staging = join(CACHE, `pyodide-${version}`);
-  if (!existsSync(join(staging, 'pyodide', 'pyodide-lock.json'))) {
+  // A folder that was extracted whole says so, with the hash of the tarball it came from: one that only has the lock file
+  // may be what an extraction that failed half way left. The tarball is no longer needed then, and is not kept.
+  const staging = join(PYODIDE_CACHE, `pyodide-${version}`);
+  const extracted = join(staging, '.extracted');
+  if (!existsSync(extracted) || readFileSync(extracted, 'utf8') !== expected) {
+    mkdirSync(PYODIDE_CACHE, { recursive: true });
+    const tarball = join(PYODIDE_CACHE, `pyodide-${version}.tar.bz2`);
+    await download(
+      `https://github.com/pyodide/pyodide/releases/download/${version}/pyodide-${version}.tar.bz2`,
+      tarball,
+      expected,
+      `[python] downloading Pyodide ${version} (~350 MB) into ${PYODIDE_CACHE}, once for every build of this machine…`,
+    );
     rmSync(staging, { recursive: true, force: true });
     mkdirSync(staging, { recursive: true });
     console.log('[python] extracting Pyodide…');
-    execFileSync('tar', ['-xjf', tarball, '-C', staging], { stdio: 'inherit' });
+    extract(tarball, staging);
+    writeFileSync(extracted, expected);
+    rmSync(tarball);
   }
   const dist = join(staging, 'pyodide');
 
@@ -183,8 +241,9 @@ async function vendorPyodide() {
 
   const target = join(OUT, 'pyodide');
   mkdirSync(target, { recursive: true });
-  for (const file of CORE_FILES) if (existsSync(join(dist, file))) copyFileSync(join(dist, file), join(target, file));
-  for (const key of wanted) copyFileSync(join(dist, byName.get(key).file_name), join(target, byName.get(key).file_name));
+  const files = [...CORE_FILES.filter((file) => existsSync(join(dist, file))), ...[...wanted].map((key) => byName.get(key).file_name)];
+  for (const file of files) copyFileSync(join(dist, file), join(target, file));
+  writeFileSync(RUNTIME_STAMP, JSON.stringify({ stamp: runtimeStamp, files }));
   console.log(`[python] Pyodide core + ${wanted.size} packages`);
 }
 

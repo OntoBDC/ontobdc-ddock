@@ -13,7 +13,8 @@ export class TablePanelMountedCapability {
     if (!id || !panelId) throw new Error('Group table setup requires group and panel ids.');
     const panel = document.getElementById(panelId);
     if (!panel?.isConnected) throw new Error(`The table panel ${panelId} is not mounted.`);
-    if (panel.dataset.state !== 'ready') throw new Error(`The group ${id} has no rendered table.`);
+    // The tab says it is loading until this setup is over, so it is the table that tells whether it was drawn, and not the state.
+    if (!panel.querySelector('table.entity-table thead th[data-field]')) throw new Error(`The group ${id} has no rendered table.`);
 
     context.etl.write(GROUP_TABLE_MACHINE, context.requestId, context.state, {
       phase: 'done',

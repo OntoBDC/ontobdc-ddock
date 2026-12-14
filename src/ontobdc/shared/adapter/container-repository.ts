@@ -22,6 +22,10 @@ export class ContainerRepository {
       eventBus.subscribe('presentation.container.state.reported', ({ payload }) => {
         this.current = payload?.container ?? null;
       }),
+      eventBus.subscribe('presentation.container.updated', ({ payload }) => {
+        if (!payload) throw new Error('The update of the container carries no container.');
+        this.current = payload;
+      }),
     );
   }
 

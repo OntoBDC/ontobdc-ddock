@@ -170,6 +170,8 @@ type CoreEvents = {
   /** Request and report the last successfully opened container without a getter. */
   'presentation.container.state.requested': undefined;
   'presentation.container.state.reported': { container: ContainerOpened | null };
+  /** What the open container says of itself changed (its title or its description were updated): the payload is the container as its inspection says it now. */
+  'presentation.container.updated': ContainerOpened;
   'presentation.container.open.failed': {
     reason: 'unsupported' | 'permission-denied' | 'crate-not-found' | 'crate-invalid'
       | 'location-not-found' | 'inspect-failed' | 'read-error';
@@ -258,6 +260,8 @@ type CoreEvents = {
 
   /** Ask a container to close the tab with this id; an id that is not open is ignored. */
   'presentation.main.panel.close.requested': { container: string; id: string };
+  /** Ask a container to title the tab with this id as `title`; an id that is not open is ignored. */
+  'presentation.main.panel.title.requested': { container: string; id: string; title: string };
 
   /** The tab of an image was closed; item is the path of the image in the container. */
   'presentation.main.image.closed': { item: string };
@@ -296,6 +300,10 @@ type CoreEvents = {
   'presentation.entity.new.requested': { entityType?: string; group?: string; values?: Record<string, string>; /** Set when the entity is made to be chosen in a field of another one: the editor that waits for it, and the tab to go back to. */ reference?: { owner: string; field: string; panelId: string } };
   /** The user opened an item of the database; id is the global id of the entity. */
   'presentation.database.item.opened': { group: string; id: string };
+  /** Something that shows the names of the entities of a type needs the facade of the type, to write them the way their fields are. */
+  'presentation.entity.facade.requested': { entityType: string };
+  /** The facade of an entity type was read, and the repository keeps it: what shows the names of its entities can write them again. */
+  'presentation.entity.facade.found': { entityType: string };
   /** The person asked to create an entity in group (a dataset's path in the container); `values` has the fields they filled in, by name, with their values. */
   'presentation.entity.create.requested': { group: string; values: Record<string, string> };
   /** The person asked to remove an item from a list field. owner is the entity being edited (its global id) or `new:<group>` for the tab of a new entity; field is the identifier of the field; item the value to remove. */
@@ -317,6 +325,10 @@ type CoreEvents = {
   /** The person asked to save: `changes` has the fields they changed, by name, with their new values. */
   /** The person asked, with the `+` of the table of a group that can add (`addable`), for a new entity of the group. */
   'presentation.table.row.add.requested': { group: string };
+  /** The person asked, with the `+` at the right of the header of a table (`addableColumns`), for the properties the group can add as a column. */
+  'presentation.table.columns.requested': { group: string };
+  /** The properties the group can add as a column: `sets` are its property sets, each with its properties and their names by language. */
+  'presentation.table.columns.found': { group: string; sets: { name: string; labels: Record<string, string>; properties: { name: string; labels: Record<string, string> }[] }[] };
   'presentation.entity.save.requested': { id: string; changes: Record<string, string> };
   /** The changes were saved; the edit is over. */
   /** The changes of an entity were saved; `changed` names the fields that were. */
@@ -355,8 +367,7 @@ type CoreEvents = {
   'presentation.main.command.invalid': { requestId: string; reason: string };
 
   /** The person wrote a message to the assistant. */
-  /** `lookup` says the text is a term to look the modelling of up (the button of the modelling), not a sentence to understand. */
-  'presentation.assistant.message.sent': { text: string; lookup?: true };
+  'presentation.assistant.message.sent': { text: string };
   /** Someone took a message of the person and is working on it: the assistant shows that it is writing, until the same id is finished. */
   'presentation.assistant.thinking.started': { id: string };
   /** What was taken is over: its answer is in the conversation, or it failed. An id that was not started is nothing to the assistant. */

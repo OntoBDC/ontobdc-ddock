@@ -3,7 +3,6 @@ import { Config } from '@/ontobdc/shared/adapter/config';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { createAboutButton } from '@/ontobdc/shared/adapter/about-button';
 import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
-import { createFooterTools } from '@/ontobdc/shared/adapter/footer-tools';
 import { createMessageBox } from '@/ontobdc/shared/adapter/message-box';
 import { createLanguageSwitcher } from '@/ontobdc/shared/adapter/language';
 import { createThemeSwitcher } from '@/ontobdc/shared/adapter/theme';
@@ -84,7 +83,6 @@ export function renderShell(app: HTMLElement): void {
         <section class="pane llm-pane" data-i18n-aria-label="pane.assistant">
           <div class="pane-header"><span class="assistant-title" data-i18n="pane.assistant.header"></span><span></span></div>
           <div class="pane-body dockview-host" id="llm-host"></div>
-          <div class="llm-footer"></div>
         </section>
         <div class="splitter splitter-vertical" data-panel="terminal" data-direction="vertical" role="separator" aria-orientation="horizontal" tabindex="0"></div>
         <section class="pane terminal-pane" data-i18n-aria-label="pane.bottom">
@@ -133,16 +131,13 @@ export function renderShell(app: HTMLElement): void {
   app.querySelector<HTMLElement>('#version-status')!.append(createAboutButton());
   titlebar.append(titlebarActions);
   // The box of the message is under the assistant, on the desktop as on a phone: on a phone it is the last thing of the workspace,
-  // and on the desktop it is between the conversation and the footer, where the tools of the addons are.
-  const footer = llmPane.querySelector<HTMLElement>('.llm-footer')!;
+  // and on the desktop it is the last thing of the assistant pane, under the conversation.
   const messageBox = createMessageBox();
   removeMessageBox = messageBox.dispose;
   if (mobile) {
-    footer.remove();
     app.querySelector<HTMLElement>('.workspace')!.append(messageBox.element);
   } else {
-    footer.before(messageBox.element);
-    footer.append(...createFooterTools());
+    llmPane.append(messageBox.element);
   }
 
   // On a phone the container name goes into the assistant header and the ad slot below the assistant panel.

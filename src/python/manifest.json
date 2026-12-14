@@ -1,5 +1,6 @@
 {
   "pyodide": "0.28.3",
+  "pyodideSha256": "7dcaae6d3f15986a09f0f9e6c4713a0c0f24bff0c90c74e85a81723f1bc60940",
   "pyodidePackages": [
     "annotated-types",
     "attrs",

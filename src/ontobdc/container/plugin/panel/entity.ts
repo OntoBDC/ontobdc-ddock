@@ -2,6 +2,7 @@ import { listSkeleton } from '@/ontobdc/shared/adapter/command-pending';
 import { entityActions } from '@/ontobdc/shared/adapter/entity-actions';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { documentPath } from '@/ontobdc/shared/adapter/document-iri';
+import { entityLabel } from '@/ontobdc/shared/adapter/entity-label';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { clearPending, markPending, nameIn } from '@/ontobdc/shared/adapter/facade-labels';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
@@ -152,7 +153,7 @@ export default function makeEntity({ id }: { id: string }): Mountable {
     }
     const title = document.createElement('h2');
     title.className = 'entity-title';
-    title.textContent = item.name || item.id;
+    title.textContent = entityLabel(item, repository.facadeOfEntityType(item.type), getLocale());
     const dataset = document.createElement('p');
     dataset.className = 'entity-dataset';
     dataset.textContent = translate('entity.viewer.dataset', { dataset: group.title });

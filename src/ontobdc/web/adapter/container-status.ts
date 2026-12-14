@@ -33,6 +33,11 @@ export function initContainerStatus(): () => void {
     eventBus.subscribe('presentation.container.local.opened', ({ payload }) => { container = payload ?? null; availability = 'LOCAL'; render(); }),
     eventBus.subscribe('presentation.container.remote.opened', ({ payload }) => { container = payload ?? null; availability = 'REMOTE'; render(); }),
     eventBus.subscribe('presentation.container.state.reported', ({ payload }) => { container = payload?.container ?? null; render(); }),
+    eventBus.subscribe('presentation.container.updated', ({ payload }) => {
+      if (!payload) throw new Error('The update of the container carries no container.');
+      container = payload;
+      render();
+    }),
     eventBus.subscribe('presentation.main.layout.loaded', () => {
       eventBus.publish('presentation.container.state.requested', 'container-status');
     }),

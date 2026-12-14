@@ -2,7 +2,9 @@ import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { fieldKey } from '@/ontobdc/shared/adapter/entity-field-key';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
-import { applyTranslations, onLocaleChange, translate } from '@/ontobdc/shared/plugin/i18n';
+import { createMoreMenu } from '@/ontobdc/shared/adapter/more-menu';
+import { nameIn } from '@/ontobdc/shared/adapter/facade-labels';
+import { applyTranslations, getLocale, onLocaleChange, translate } from '@/ontobdc/shared/plugin/i18n';
 
 const SOURCE = 'table';
 const ID_PREFIX = 'table:';
@@ -39,6 +41,16 @@ export default function makeTable({ id }: { id: string }): Mountable {
     return add;
   };
 
+  /** A column the person added from the properties the group offers: the elements may hold no value of it yet, and it lasts while the tab is open. */
+  type ExtraColumn = { key: string; name: string; labels: Record<string, string>; group: string; groupLabels: Record<string, string> };
+  const extraColumns: ExtraColumn[] = [];
+  const menu = createMoreMenu();
+  let columnsAnchor: HTMLElement | null = null;
+
+  /** What heads a column of a property set: the set and the property, each by its name in the language. */
+  const propertyTitle = (column: { name: string; labels: Record<string, string>; group: string; groupLabels: Record<string, string> }): string =>
+    `${nameIn(column.groupLabels, getLocale()) ?? column.group} › ${nameIn(column.labels, getLocale()) ?? column.name}`;
+
   const render = (): void => {
     const group = repository.findGroup(groupId);
     if (!group || group.items.length === 0) {
@@ -56,7 +68,13 @@ export default function makeTable({ id }: { id: string }): Mountable {
     // the framework darkens the screen of a phone with a spinner for as long as the state is `loading`.
     root.dataset.state = root.dataset.setup === 'done' ? 'ready' : 'loading';
     // Every field any entity of the group holds is a column, the ones of the first entity first; the facade then puts its own to the left.
-    const columns = [...new Set(group.items.flatMap((item) => item.fields.map((field) => field.name)))];
+    // A property of a set is told from a field of another by its set: the key of a column is the one a save carries.
+    const described = new Map<string, ExtraColumn>();
+    for (const field of group.items.flatMap((item) => item.fields)) {
+      if (field.group) described.set(fieldKey(field), { key: fieldKey(field), name: field.name, labels: field.labels, group: field.group, groupLabels: field.groupLabels ?? {} });
+    }
+    for (const extra of extraColumns) if (!described.has(extra.key)) described.set(extra.key, extra);
+    const columns = [...new Set([...group.items.flatMap((item) => item.fields.map((field) => fieldKey(field))), ...extraColumns.map((extra) => extra.key)])];
 
     const table = document.createElement('table');
     table.className = 'entity-table';
@@ -64,10 +82,30 @@ export default function makeTable({ id }: { id: string }): Mountable {
     for (const name of columns) {
       const cell = document.createElement('th');
       cell.scope = 'col';
-      cell.textContent = name;
-      cell.title = name;
+      const grouped = described.get(name);
+      // The facade names the columns of its own fields; the ones of a property set are named here, as the facade does not know them.
+      const title = grouped ? propertyTitle(grouped) : name;
+      cell.textContent = title;
+      cell.title = title;
       cell.dataset.field = name;
       head.append(cell);
+    }
+    if (group.addableColumns) {
+      const more = document.createElement('th');
+      more.scope = 'col';
+      more.className = 'table-add-column';
+      const button = document.createElement('button');
+      button.type = 'button';
+      button.className = 'table-add';
+      button.textContent = '+';
+      button.title = translate('table.columns.add');
+      button.setAttribute('aria-label', translate('table.columns.add'));
+      button.addEventListener('click', () => {
+        columnsAnchor = button;
+        eventBus.publish('presentation.table.columns.requested', SOURCE, { group: groupId });
+      });
+      more.append(button);
+      head.append(more);
     }
     const body = table.createTBody();
     for (const item of group.items) {
@@ -76,17 +114,18 @@ export default function makeTable({ id }: { id: string }): Mountable {
       row.dataset.name = item.name;
       for (const name of columns) {
         const cell = row.insertCell();
-        const field = item.fields.find((candidate) => candidate.name === name);
+        const field = item.fields.find((candidate) => fieldKey(candidate) === name);
         const values = field?.values ?? [];
         cell.dataset.field = name;
         // A field the entity says is editable, and that holds at most one value, is changed in place: the save is the one of the tab of the entity.
-        if (field?.editable && values.length <= 1) {
+        // A column added from the properties of the group is editable where the entity has no value of it yet.
+        if ((field?.editable ?? described.has(name)) && values.length <= 1) {
           const input = document.createElement('input');
           input.type = 'text';
           input.className = 'cell-input';
           input.value = values[0] ?? '';
           input.addEventListener('change', () => {
-            eventBus.publish('presentation.entity.save.requested', SOURCE, { id: item.id, changes: { [fieldKey(field)]: input.value } });
+            eventBus.publish('presentation.entity.save.requested', SOURCE, { id: item.id, changes: { [name]: input.value } });
           });
           cell.append(input);
         } else if (values.length === 0) {
@@ -103,7 +142,7 @@ export default function makeTable({ id }: { id: string }): Mountable {
     if (group.addable) {
       const foot = table.createTFoot().insertRow();
       const cell = foot.insertCell();
-      cell.colSpan = columns.length;
+      cell.colSpan = columns.length + (group.addableColumns ? 1 : 0);
       cell.append(addButton());
     }
     root.replaceChildren(table);
@@ -133,6 +172,25 @@ export default function makeTable({ id }: { id: string }): Mountable {
   const unsubscribers = [
     eventBus.subscribe('presentation.container.entities.found', render),
     eventBus.subscribe('presentation.container.entity.found', render),
+    eventBus.subscribe('presentation.table.columns.found', ({ payload }) => {
+      if (!payload || payload.group !== groupId || !columnsAnchor) return;
+      const actions = payload.sets.map((set) => ({
+        id: `set:${set.name}`,
+        label: nameIn(set.labels, getLocale()) ?? set.name,
+        run: () => undefined,
+        children: set.properties.map((property) => ({
+          id: `${set.name}.${property.name}`,
+          label: nameIn(property.labels, getLocale()) ?? property.name,
+          run: () => {
+            if (!extraColumns.some((extra) => extra.key === `${set.name}.${property.name}`)) {
+              extraColumns.push({ key: `${set.name}.${property.name}`, name: property.name, labels: property.labels, group: set.name, groupLabels: set.labels });
+            }
+            render();
+          },
+        })),
+      }));
+      menu.show(columnsAnchor, actions);
+    }),
     onLocaleChange(render),
   ];
 
@@ -143,6 +201,7 @@ export default function makeTable({ id }: { id: string }): Mountable {
     },
     dispose: () => {
       unsubscribers.forEach((unsubscribe) => unsubscribe());
+      menu.close();
       watching.disconnect();
       root.remove();
     },

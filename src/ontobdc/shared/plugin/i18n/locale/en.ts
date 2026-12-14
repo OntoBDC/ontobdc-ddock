@@ -63,6 +63,7 @@ export const en = {
 
   'explorer.title': "{KIND}",
   'table.add': 'Add',
+  'table.columns.add': 'Add column',
   'database.empty': 'The database is empty',
   'database.failed': 'The database could not be read.',
   'database.menu.open': 'Open',
@@ -366,6 +367,7 @@ export const en = {
   'listing.opened': 'The listing is open in the main frame: {count} found.',
   'listing.failed': 'Could not show the listing: {message}',
   'listing.federated': 'Federated',
+  'listing.federatedBlock': 'Federated {ifcClass}',
   'queue.empty': 'No commands.',
   'queue.status.queued': 'queued',
   'queue.status.running': 'running',

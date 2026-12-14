@@ -367,17 +367,6 @@
   .statusbar .about-button svg { width: 16px; height: 16px; }
   .about-menu { position: absolute; bottom: calc(100% + 6px); right: 0; z-index: 9999; min-width: 220px; padding: 4px; background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 0 8px 24px var(--shadow); color: var(--text); font-size: 13px; }
   .about-menu[hidden] { display: none; }
-  /* The boxes of the buttons are placed from the footer, not from their buttons, so that every box ends where the footer does. */
-  .llm-footer { position: relative; flex-shrink: 0; display: flex; align-items: center; justify-content: flex-end; gap: 8px; height: 26px; padding: 0 6px; border-top: 1px solid var(--border); background: var(--surface-raised); }
-  .prompt { display: inline-flex; }
-  .llm-footer .prompt-button { width: 20px; height: 20px; padding: 2px; }
-  .llm-footer .prompt-button svg { width: 16px; height: 16px; }
-  .prompt-box { position: absolute; bottom: calc(100% + 6px); right: 6px; z-index: 9999; box-sizing: border-box; display: flex; align-items: stretch; width: 300px; max-width: calc(100vw - 24px); background: var(--surface-raised); border: 1px solid var(--border-strong); border-radius: 6px; box-shadow: 0 8px 24px var(--shadow); overflow: hidden; }
-  .prompt-box[hidden] { display: none; }
-  .prompt-box:focus-within { border-color: var(--text-link); }
-  .prompt-input { flex: 1 1 auto; min-width: 0; box-sizing: border-box; padding: 6px 8px; resize: none; border: 0; background: transparent; color: var(--text); font: 13px/1.4 var(--font-mono, ui-monospace, monospace); outline: none; }
-  .prompt-send { flex: 0 0 auto; width: 28px; padding: 0; border: 0; border-left: 1px solid var(--border); background: transparent; color: var(--text-link); display: inline-flex; align-items: center; justify-content: center; cursor: pointer; }
-  .prompt-send:hover, .prompt-send:focus-visible { background: var(--surface-hover); outline: none; }
   /* The box where the person writes to the assistant, under its conversation: on a phone it is bigger, and in a grid area of its own. */
   .message-box {
     display: flex;

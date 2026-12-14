@@ -77,8 +77,8 @@ With `server` the application asks the server for what the Python of the browser
 
 When the commands run in the browser (`override.runtime: browser`), the application runs OntoBDC Python functionality through **Pyodide**, not through a Python process on the web server.
 
-- `src/python/manifest.json` specifies the Pyodide version, required packages, wheel versions, and local package sources.
-- `src/scripts/vendor-python.mjs` prepares the runtime and wheels in `src/public/python/`.
+- `src/python/manifest.json` specifies the Pyodide version and the sha256 of its tarball (`pyodideSha256`, to be changed with the version), required packages, wheel versions, and local package sources.
+- `src/scripts/vendor-python.mjs` prepares the runtime and wheels in `src/public/python/`. Pyodide itself (~350 MB to download, ~430 MB unpacked) is kept in `~/.cache/ontobdc-ddock/pyodide`, out of `src`: `ontobdc ddock --update` replaces `src`, and the download is not made again (delete that folder to free the space). A runtime already vendored for the manifest's Pyodide is not vendored again, so a build in a container finds what the build of the host left in `src/public/python/`.
 - `src/scripts/local-wheels.mjs` builds local Python packages when their source checkouts are available.
 - `npm run dev` and `npm run build` invoke the Python vendoring step automatically through their pre-scripts.
 - After the runtime has been prepared, the application serves these Python assets locally rather than loading the interpreter from a CDN.

@@ -8,6 +8,7 @@ import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 import { getLocale } from '@/ontobdc/shared/plugin/i18n';
 
 const LOCAL_OPENED = 'presentation.container.local.opened';
+const UPDATED = 'presentation.container.updated';
 const TODAY = 'presentation.home.today';
 const CONTAINER = 'presentation.home.container';
 const SOURCE = 'web_on_container_local_opened_home';
@@ -16,12 +17,12 @@ export class OnContainerLocalOpenedHome {
   static readonly METADATA: ListenerMetadata = {
     id: SOURCE,
     logical_component: 'web',
-    description: 'Makes the Home tab say what day it is, written out, and which container is open with its description, when a local project is opened.',
+    description: 'Makes the Home tab say what day it is, written out, and which container is open with its description, when a local project is opened, and again when what it says of itself (its title, its description) was updated.',
     arguments: [
       {
-        listen: [LOCAL_OPENED],
+        listen: [LOCAL_OPENED, UPDATED],
         valued: false,
-        description: 'A local project was opened.',
+        description: 'A local project was opened, or the open project was updated.',
         type: 'str',
       },
     ],
@@ -35,13 +36,16 @@ export class OnContainerLocalOpenedHome {
    * screen, and hands their texts to the Home tab in that order. Nothing is asked when the tab is not open: a phone has none,
    * and on the desktop the person may have closed it.
    *
+   * The messages about a project of the server are not the application's to say: the server says them, so an update of one says nothing.
+   *
    * Raises:
    *   Error: the event carries no container, or its inspection carries no title.
    */
   async run(): Promise<void> {
     if (!isHomeTabOpen()) return;
     const container = this.event.payload;
-    if (!container) throw new Error('The opening of the local container carries no container.');
+    if (!container) throw new Error(`The ${this.event.type} event carries no container.`);
+    if (container.origin !== 'local') return;
     const language = getLocale();
 
     await this.say(TODAY, { ...dateInWords(new Date(), language) });

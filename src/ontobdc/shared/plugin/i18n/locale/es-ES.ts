@@ -67,6 +67,7 @@ export const esES: Messages = {
 
   'explorer.title': "{KIND}",
   'table.add': 'Añadir',
+  'table.columns.add': 'Añadir columna',
   'database.empty': 'La base de datos está vacía',
   'database.failed': 'No se pudo leer la base de datos.',
   'database.menu.open': 'Abrir',
@@ -370,6 +371,7 @@ export const esES: Messages = {
   'listing.opened': 'El listado está abierto en el marco principal: {count} encontrado(s).',
   'listing.failed': 'No se pudo mostrar el listado: {message}',
   'listing.federated': 'Federado',
+  'listing.federatedBlock': '{ifcClass} federados',
   'queue.empty': 'Ningún comando.',
   'queue.status.queued': 'en cola',
   'queue.status.running': 'ejecutando',

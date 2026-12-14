@@ -1,11 +1,15 @@
 import { createDockview, themeLight, themeVisualStudio } from 'dockview';
+import { bottomTabs } from '@/ontobdc/shared/adapter/bottom-tabs';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { getTheme, onThemeChange } from '@/ontobdc/shared/adapter/theme';
 import { createDockComponentFactory, observePanelClosures, type PanelFactory } from '@/ontobdc/shared/adapter/view';
 import { onLocaleChange, translate } from '@/ontobdc/shared/plugin/i18n';
 
 /** Mount the bottom tabs after the shell creates their host. */
-export function initBottom(factories: Record<string, PanelFactory>): () => void {
+export function initBottom(coreFactories: Record<string, PanelFactory>): () => void {
+  const addonTabs = bottomTabs();
+  const factories: Record<string, PanelFactory> = { ...coreFactories };
+  for (const tab of addonTabs) factories[tab.id] = tab.panel;
   let disposeBottom: (() => void) | undefined;
 
   const unsubscribeLayout = eventBus.subscribe('presentation.main.layout.loaded', () => {
@@ -39,6 +43,15 @@ export function initBottom(factories: Record<string, PanelFactory>): () => void 
     dockview.addPanel({ id: 'debug', component: 'debug', title: translate('events.tab'), });
     dockview.addPanel({ id: 'terminal', component: 'terminal', title: translate('terminal.tab'), });
     dockview.addPanel({ id: 'queue', component: 'queue', title: translate('queue.tab'), });
+    for (const tab of addonTabs) dockview.addPanel({ id: tab.id, component: tab.id, title: translate(tab.title) });
+    // A tab of an addon comes back when it is closed, as the ones of the core do.
+    const unsubscribeReopening = eventBus.subscribe('presentation.main.panel.closed', ({ payload }) => {
+      const tab = addonTabs.find((candidate) => candidate.id === payload?.id);
+      if (!tab) return;
+      queueMicrotask(() => {
+        if (!dockview.getPanel(tab.id)) dockview.addPanel({ id: tab.id, component: tab.id, title: translate(tab.title) });
+      });
+    });
 
     const unsubscribeTheme = onThemeChange((theme) => {
       dockview.updateOptions({ theme: theme === 'light' ? themeLight : themeVisualStudio });
@@ -47,12 +60,14 @@ export function initBottom(factories: Record<string, PanelFactory>): () => void 
       dockview.getPanel('debug')?.api.setTitle(translate('events.tab'));
       dockview.getPanel('terminal')?.api.setTitle(translate('terminal.tab'));
       dockview.getPanel('queue')?.api.setTitle(translate('queue.tab'));
+      for (const tab of addonTabs) dockview.getPanel(tab.id)?.api.setTitle(translate(tab.title));
     });
     disposeBottom = () => {
       unsubscribeClosures();
       unsubscribeOpenRequests();
       unsubscribeTheme();
       unsubscribeLocale();
+      unsubscribeReopening();
       dockview.dispose();
     };
   });

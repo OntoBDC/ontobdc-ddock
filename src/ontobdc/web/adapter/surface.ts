@@ -48,10 +48,15 @@ export function initSurface(factories: Record<string, PanelFactory>): () => void
       if (payload?.container !== 'surface') return;
       dockview.getPanel(payload.id)?.api.close();
     });
+    const unsubscribeTitleRequests = eventBus.subscribe('presentation.main.panel.title.requested', ({ payload }) => {
+      if (payload?.container !== 'surface') return;
+      dockview.getPanel(payload.id)?.api.setTitle(payload.title);
+    });
     disposeSurface = () => {
       unsubscribeClosures();
       unsubscribeOpenRequests();
       unsubscribeCloseRequests();
+      unsubscribeTitleRequests();
       dockview.dispose();
     };
     dockview.addPanel({ id: 'home', component: 'home', title: translate('home.tab'), });
@@ -69,6 +74,7 @@ export function initSurface(factories: Record<string, PanelFactory>): () => void
       unsubscribeClosures();
       unsubscribeOpenRequests();
       unsubscribeCloseRequests();
+      unsubscribeTitleRequests();
       unsubscribeTheme();
       unsubscribeLocale();
       dockview.dispose();
