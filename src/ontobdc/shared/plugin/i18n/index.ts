@@ -60,6 +60,7 @@ function matchLocale(tag: string): Locale | null {
     ?? null;
 }
 
+/** The page (`index.html`) finds the language of its boot splash the same way, before this runs: keep the two in step. */
 function detectLocale(): Locale {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);

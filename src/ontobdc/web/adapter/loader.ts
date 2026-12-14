@@ -88,6 +88,8 @@ export class ListenerLoader {
         Promise.resolve()
           .then(async () => {
             if (await this.lowerTierAccepts(listener, name, event, all)) return;
+            // A fallback that says what it accepts runs only for what it accepts: what it does not take is left to the tier after it.
+            if (listener.METADATA.fallback !== undefined && listener.accepts !== undefined && !(await listener.accepts(event))) return;
             return new listener(event).run();
           })
           .catch((error: unknown) => {

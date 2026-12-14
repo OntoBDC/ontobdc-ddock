@@ -1,144 +1,189 @@
 # OntoBDC dDock
 
-**dDock** is a browser-based workspace for [OntoBDC](https://github.com/OntoBDC/ontobdc-core) containers. It brings document navigation, semantic entities, metadata, and OntoBDC CLI operations into a dockable interface without requiring a separate desktop application.
+**dDock** is the browser shell for [OntoBDC](https://github.com/EliasMPJunior/ontobdc-wip) containers. It is the interface layer of [InfoBIM](https://infobim.org) ([databim.tech](https://databim.tech)): document navigation, entity tabs, and the `ontobdc` and `infobim` commands, in a dockable page. Domain screens (IFC, federation, coordination) come from addons, which this checkout does not contain.
 
-dDock is the **generic interface layer**. OntoBDC provides the underlying container and semantic capabilities; applications such as InfoBIM may add domain-specific behavior independently.
+Application version in `src/package.json`: 0.5.3. License: [Apache License 2.0](LICENSE).
 
-## Features
+## Screens in this repository
 
-- **Local containers:** create, open, inspect, and refresh OntoBDC containers selected from the local filesystem.
-- **Remote containers:** sign in to a configured service, list accessible containers, and connect to a remote container.
-- **Document explorer:** navigate files, open previews, upload, rename, delete, and relate documents where the relevant operations are available.
-- **Semantic information:** browse entity groups, inspect and edit entities through OntoBDC facades, and work with linked information rather than duplicating it in a separate application database.
-- **Document viewers:** built-in panels for PDF, DOCX, XLSX, CSV, Markdown, HTML, text, and image formats, including HEIC.
-- **Assistant:** type a request in plain words ("list my tasks", "how much space does this use") and the assistant picks the matching OntoBDC command from a closed set described by an ontology, runs it and shows the result. The matching runs in the browser with a small multilingual model; nothing leaves the machine.
-- **Annotations and comments:** work with contextual notes and comment threads, through the annotations add-on.
-- **History and tags:** access the available history/calendar and tag views for container information.
-- **Productivity add-on:** panels for tasks, goals, milestones, and related views.
-- **Phone layout:** on a small screen, lists of entities become vertical cards that show a title and a summary, as each entity's facade declares.
-- **Integrated terminal:** execute supported OntoBDC commands through an in-browser Pyodide runtime, with a command queue and event/debug panels.
-- **Configurable interface:** dockable panels, light/dark themes, and English, Brazilian Portuguese, and Spanish translations.
+- **Home:** New workspace (name, then a parent folder; the container is a subfolder), Open workspace, Log in, and Connect. Connect stays disabled until login. On a phone there is no Home tab.
+- **Explorer:** files, tags, and history. File actions: open, reload, relate, rename (F2), delete (Del), new folder, upload, refresh. A file that has an alternative also has Open original.
+- **Database:** entity groups and tables. New entity, open, sort. On a narrow screen (max-width 768px) each row is a card: the facade field marked `title`, then the fields marked `summary`.
+- **Entity tab:** fields from `ontobdc container --entity`, edit, save, discard, delete, refresh, and a comment thread.
+- **Viewers:** PDF, DOCX, XLSX, CSV, Markdown, HTML, text, images, and HEIC (the original can be opened beside the converted copy). On a phone, PDF pages are drawn with pdf.js.
+- **Assistant:** a message is matched to a command or a greeting from the usage ontology. The matcher is `Xenova/multilingual-e5-small` (`src/scripts/model-manifest.json`). `assistant.intent.minimumScore` in `src/asset/config.yaml` is 0.92. Answers are cards. The message box can attach files, a camera photo, or coordinates.
+- **Listing:** a command result opened as a table. A Federated column is filled from `infobim project --federated`.
+- **Bottom tabs:** Terminal (xterm), Queue (queued, running, done, failed), System Events.
+- **Chrome:** light and dark themes; English, Brazilian Portuguese (`pt-BR`), and Spanish (`es-ES`). On a phone the activity bar is a drawer, tabs open in the assistant pane, and the surface and terminal panes are hidden.
 
-Features depend on the selected container, its data, available facades, and whether the browser has read or write permission.
+What a container can do still depends on its data, its facades, and whether the browser was given write permission.
 
-## How it works
+## Commands this shell runs
+
+The terminal and the panels send a command line to a queue. In the browser, a Web Worker runs it in Pyodide: `argv[0]` of `infobim` calls `infobim.cli.main`, anything else calls `ontobdc.cli.main`. The worker warms up with `infobim project --list --json` and `infobim annotate --list --json`.
+
+Commands the panels and listeners in this repository issue:
+
+| Command | Where it is used |
+| --- | --- |
+| `ontobdc init` | New container, in the temporary folder |
+| `ontobdc container --refresh` | Explorer Refresh, and after upload |
+| `ontobdc container --inspect` | After a container is refreshed or updated |
+| `ontobdc container --remote` | Connect |
+| `ontobdc container --entity` | Database groups |
+| `ontobdc container --entity <type> --create '<json>'` | New entity |
+| `ontobdc container --entity <id> --inspect` | Open or refresh an entity |
+| `ontobdc container --entity <id> --update '<json>'` | Save, unless an addon registers a saver for that entity |
+| `ontobdc container --entity <id> --delete` | Delete |
+| `ontobdc container --entity <type> --dataset` | Create the dataset of a type |
+| `ontobdc container --entity Day --list` | History |
+| `ontobdc context --entity --inspect` | Entity names, no container required |
+| `ontobdc context --entity <type> --inspect` | Facade of one type |
+| `ontobdc context --kind --inspect` | Words for “container”, no container required |
+| `ontobdc comment --guid <id> --list` | Comment thread |
+| `ontobdc comment --guid <id> --create <text>` | New comment; optional author |
+| `ontobdc comment --update <id> [--text <text>] [--author <name>]` | Edit a comment |
+| `ontobdc comment --delete <id>` | Delete a comment |
+| `ontobdc annotate --list` | Suggestions in the assistant |
+| `infobim project --federated` | Federated column of a listing |
+| `infobim project --update <source>` | Treated like `ontobdc container --update` when the container itself was updated |
+
+A local container is the directory the person picks. Opening one reads `.__ontobdc__/ro-crate-metadata.json` and `.__ontobdc__/container.ttl`. Remote containers use the URLs in `src/asset/config.yaml` (`server.url` is `https://api.brasidata.com` in this file).
+
+## Merge, IFC, and the InfoBIM addon
+
+Joining federated elements is an `infobim` command. The terminal of this shell can run it. The [org.infobim addon](https://github.com/EliasMPJunior/databim.tech) (`org.infobim/ddock`) runs it when a part of the federation is opened, and opens the file it writes in the IFC panel:
 
 ```text
-Browser
-  ├── dDock interface (TypeScript, Vite, Dockview)
-  │     ├── Document explorer and viewers
-  │     ├── Semantic entity panels
-  │     ├── Terminal, command queue, and event log
-  │     └── Optional add-on panels
-  ├── File System Access API
-  │     └── User-selected local OntoBDC container
-  └── Web Worker
-        └── Pyodide
-              └── OntoBDC Python CLI and dependencies
+infobim project --merge-federated (--guid <node-global-id> [--direct] | --direct) [--ifc-class <IfcClass>] [--global-id <project-global-id>]
 ```
 
-For local work, the browser accesses the directory selected by the user. Supported OntoBDC CLI commands run inside a Web Worker with Pyodide. The worker keeps a mount session and synchronizes changes between the browser filesystem and the Python runtime.
+- `--guid` is the GlobalId of a site, building, storey, or space. The command joins every federated element under that node.
+- `--direct` keeps only the elements for which that node is the last place. With no `--guid`, it joins the elements that are in no place.
+- `--ifc-class` keeps one IFC class, for example `IfcBeam`.
+- `--global-id` selects the project. Omitted, the project is the current directory.
 
-Local containers are OntoBDC containers, not arbitrary folders. Opening an existing container uses its RO-Crate inventory (`.__ontobdc__/ro-crate-metadata.json`) and its registration metadata (`.__ontobdc__/container.ttl`).
+`--guid` or `--direct` is required. The same addon’s file menu **Check IFC health** runs:
 
-Remote connectivity is a separate path and uses the service URLs configured in `src/asset/config.yaml`. It requires the corresponding service and authentication flow.
+```text
+infobim ifc --health [--global-id <project-global-id>] [--ifc-model-path <model.ifc>]
+```
 
-## Getting started
+That reports geometric checks and then validates the file against its schema and EXPRESS rules. A double-click in the addon’s IFC view reads the element with:
 
-Open **http://localhost:5172**.
+```text
+infobim ifc --guid <element-global-id> --inspect [--global-id <project-global-id>] [--ifc-model-path <model.ifc>]
+```
 
-The initial startup prepares the local Pyodide distribution and Python wheels, so it needs network access and may download substantial assets. When building wheels from local Python source packages, Python 3 and the corresponding build tooling are also required.
+`docs/ifc-element-inspection.md` and `docs/ifc-element-save.md` follow that path through this shell’s event bus.
 
-### Open a container
+The `org.infobim` addon’s **Coordination** and **Data Environment** panels provide these operations.
 
-1. Open the application in a browser that supports the File System Access API (for example, a current Chromium-based browser).
-2. Choose **New** to create a container or **Open** to select an existing OntoBDC container directory.
-3. Grant filesystem access when prompted. Write operations require write permission.
-4. Use the explorer, entity panels, viewers, and terminal.
+**IDS validation.** **Verify** checks the picked models against the picked `.ids` requirement files and produces a validation report.
 
-For remote containers, sign in and use **Connect**; availability depends on the configured server.
+**Disciplines.** Elements are organized into the 11 AECO disciplines: Architectural, Facade, Structural, MEP, Mechanical, Electrical, Plumbing, Lighting, Fire life safety, Masterplan, and Civil.
 
-## The assistant
+**bSDD.** Classes and properties are labelled from the buildingSMART Data Dictionary in Brazilian Portuguese, English, and Spanish.
 
-What the assistant can do is data: interpretations, parameters and greetings are described in the usage ontology of [`brasidatacenter`](https://github.com/EliasMPJunior/brasidatacenter) (`ontology/tool/ontobdc/usage`), and the commands they refer to are listed in its generated `core/commands.ttl`. To teach the assistant a new request, add an interpretation with example utterances; no application code changes. The words for the container (project, case file, and so on, with their articles) come from the `lang.containerKind.<language>` entries of the configuration.
+**Merge** in Coordination joins the models that were picked (at least two).
 
 ## Where the commands run
 
-`override.runtime` in `src/asset/config.yaml` says where the commands run. The key is required and has no default: the application does not start without it. A system whose `system.obdc` declares an `override` has it copied whole over the one of the core by `ontobdc view ddock --update`, so that `override` has to say its `runtime` too.
+`override.runtime` in `src/asset/config.yaml` is required. This file sets `browser`. `ontobdc ddock --update` replaces the whole `override` block from the installed system’s `system.obdc`, so that block has to name `runtime` too.
 
-| `runtime` | The commands run | The browser downloads |
+| `runtime` | Commands | What `npm run dev` and `npm run build` download |
 | --- | --- | --- |
-| `browser` (the core config) | In Pyodide, in a Web Worker; and at the server, in the projects the person opens after logging in | Pyodide, the wheels and, at the first message to the assistant, the model that reads it |
-| `server` | At the server (`server.url`, a [brasiBIM](https://github.com/EliasMPJunior/brasibim) server), in a project of it: the person logs in and opens one | None of them: `npm run dev` and `npm run build` skip the Python and the model vendoring |
+| `browser` | Pyodide in a Web Worker, and on the server for a project opened after login | Pyodide, the wheels, and, at the first assistant message, the intent model |
+| `server` | On the server at `server.url` ([brasiBIM](https://github.com/EliasMPJunior/brasibim)), inside an open project | Nothing. Python and model vendoring exit immediately |
 
-With `server` the application asks the server for what the Python of the browser answers by itself: the messages of the ontology (`POST /messages`, open to anyone, because the application says its first message before the login) and the versions of the packages (`GET /versions`, after the login). A message to the assistant goes to the server (`POST /assistant/<project>`, in a project that is open), which understands it. There is no folder of this computer to open or create, and a command with no project open is refused with the reason. The `brasibim` addon has to be in `override.command`: it is the one that answers the commands at the server.
+With `server`, the page asks the server for ontology messages (`POST /messages`, before login) and package versions (`GET /versions`, after login). An assistant message is `POST /assistant/<project>`. There is no local folder to open, and a command with no project open is refused. The `brasibim` addon has to be listed in `override.command`.
 
-## Python runtime and dependency management
+## Python runtime
 
-When the commands run in the browser (`override.runtime: browser`), the application runs OntoBDC Python functionality through **Pyodide**, not through a Python process on the web server.
+`src/python/manifest.json` pins the browser runtime:
 
-- `src/python/manifest.json` specifies the Pyodide version and the sha256 of its tarball (`pyodideSha256`, to be changed with the version), required packages, wheel versions, and local package sources.
-- `src/scripts/vendor-python.mjs` prepares the runtime and wheels in `src/public/python/`. Pyodide itself (~350 MB to download, ~430 MB unpacked) is kept in `~/.cache/ontobdc-ddock/pyodide`, out of `src`: `ontobdc ddock --update` replaces `src`, and the download is not made again (delete that folder to free the space). A runtime already vendored for the manifest's Pyodide is not vendored again, so a build in a container finds what the build of the host left in `src/public/python/`.
-- `src/scripts/local-wheels.mjs` builds local Python packages when their source checkouts are available.
-- `npm run dev` and `npm run build` invoke the Python vendoring step automatically through their pre-scripts.
-- After the runtime has been prepared, the application serves these Python assets locally rather than loading the interpreter from a CDN.
+| Piece | Pin |
+| --- | --- |
+| Pyodide | 0.28.3 (tarball sha256 in the manifest). The IfcOpenShell wheel is `ifcopenshell` 0.8.5, `cp313`, so the interpreter is CPython 3.13 |
+| `brasidatacenter` | 0.16.1 |
+| `ontobdc` | 0.27.1 |
+| `infobim` | 0.18.0 |
 
-The first vendoring run requires downloads. Working with local containers does not inherently require a remote OntoBDC server; remote-container and login functions do.
+`src/scripts/vendor-python.mjs` fills `src/public/python/`. Pyodide is cached in `~/.cache/ontobdc-ddock/pyodide` (about 350 MB downloaded, about 430 MB unpacked). A runtime already vendored for that manifest is not downloaded again. `src/scripts/local-wheels.mjs` builds `brasidatacenter`, `ontobdc`, and `infobim` when a checkout is found, in this order: the environment variable the manifest names (`BRASIDATACENTER_SRC`, `ONTOBDC_SRC`, `INFOBIM_SRC`), `/sources/<name>`, then a sibling `brasidatacenter`, `ontobdc` or `ontobdc-wip`, `infobim` or `infobim-wip`. A missing checkout keeps the pin above. A checkout that fails to build stops the start.
 
-## Repository layout
+Building those wheels needs Python 3 with `build`, `setuptools`, `wheel`, and `hatchling>=1.27`. This repository does not pin a host Python version. The Docker image installs them into `/opt/wheel-build`.
 
-```text
-ontobdc-ddock/
-├── docker/                     Dockerfile and Compose configurations
-├── src/
-│   ├── asset/                  Shared styles, images, configuration
-│   ├── ontobdc/
-│   │   ├── container/          Container workflows and panels
-│   │   ├── run/                CLI command execution workflows
-│   │   ├── shared/             Models, adapters, event bus, runtime
-│   │   ├── user/               Login and user workflows
-│   │   └── web/                Shell, views, UI plugins
-│   ├── python/manifest.json    Python runtime dependency manifest
-│   ├── scripts/                Python vendoring and build utilities
-│   ├── tests/                  Unit and integration-oriented tests
-│   ├── index.html
-│   ├── package.json
-│   └── package-lock.json
-└── up.sh                       Docker launch helper
-```
+`npm run dev` and `npm run build` run the Python and model vendoring first (`predev`, `prebuild`).
 
-The application separates **domain models**, **adapters**, and **plugins**. Its workflows use events, listeners, capabilities, and YAML-defined statecharts. Panels are registered through the application's plugin-loading conventions.
+## Run this checkout
 
-## Development commands
-
-Run these commands from `src/`:
+From `src/`, with Node. The Docker image is `node:22-alpine` and installs npm 12.2.2. `package.json` has no `engines` field.
 
 | Command | Purpose |
 | --- | --- |
-| `npm run dev` | Start Vite with Python assets prepared |
-| `npm run build` | Type-check and build the web application |
-| `npm run preview` | Serve a built application locally |
-| `npm run python:vendor` | Prepare Pyodide and wheels (nothing when `override.runtime` is `server`) |
-| `npm run test:unit` | Run TypeScript unit tests |
-| `npm run test` | Run the unit test suite |
-| `npm run check:arch` | Check architectural dependencies |
-| `npm run test:python:container` | Run the Python/container inspection test script |
+| `npm run dev` | Vite on `0.0.0.0:5172`, after vendoring |
+| `npm run build` | `tsc --noEmit` and the Vite build |
+| `npm run preview` | Serve the build on port 5172 |
+| `npm run python:vendor` | Vendor Pyodide and wheels. No-op when `override.runtime` is `server` |
+| `npm run model:vendor` | Vendor the intent model |
+| `npm run test:unit` / `npm run test` | Type-check the tests and run Vitest |
+| `npm run check:arch` | dependency-cruiser on `ontobdc` |
+| `npm run test:python:container` | `scripts/test-container-inspect.mjs` |
 
-## Extending dDock
+Open http://localhost:5172 in a browser with the File System Access API. The first vendoring run needs network access.
 
-dDock is designed as a generic host for container-oriented capabilities. New behavior should be introduced through the existing **plugin, event, capability, and statechart** conventions rather than by embedding domain-specific logic into the core shell.
+Docker, from the repository root:
 
-Add-ons live in [`ontobdc-ddock-addon`](https://github.com/EliasMPJunior/ontobdc-ddock-addon) (annotations, productivity, social and brasiBIM) and are installed into the application by the `ontobdc view ddock --install` and `--update` commands of `ontobdc-view`. Refer to the current plugin loaders and event contracts under `src/ontobdc/` when adding panels, listeners, or workflows.
+```sh
+./up.sh
+./up.sh --sourced
+```
 
-The `ontobdc-view` package provides the `ontobdc view ddock --install [github-address]` workflow, which composes a dDock application from a `system.obdc` descriptor and additional packages. It requires an accessible source repository; it is not necessary for running this source checkout. `ontobdc view ddock --update` downloads the application and its packages again and rebuilds it.
+`up.sh` runs Compose and opens `http://localhost:${DDOCK_PORT:-5172}`. `--sourced` adds `docker/docker-compose.sources.yml`, which mounts sibling `brasidatacenter` and `ontobdc` checkouts (or `BRASIDATACENTER_SRC` and `ONTOBDC_SRC`). That file does not mount `infobim`. The image runs a Vite dev server. It is not a production deployment. A published release is copied to `OntoBDC/ontobdc-ddock` by `.github/workflows/deploy-production.yml`.
 
-## Browser and security notes
+## Layout
 
-- Local file access is mediated by browser permissions and the user-selected directory. Writable operations depend on File System Access API support.
-- The Docker setup runs a **Vite development server**. It is not a production deployment configuration.
-- The web app's configurable remote API endpoints are independent of its local-file operations.
-- Initial setup and rebuilding Python assets may require network access; remote authentication and remote-container operations require access to their configured services.
+```text
+ontobdc-ddock/
+├── docker/                 Dockerfile (node:22-alpine) and Compose
+├── docs/                   IFC inspection and save notes
+├── src/
+│   ├── asset/              CSS, config.yaml, images
+│   ├── ontobdc/
+│   │   ├── container/      Explorer, database, entities, open/new/remote
+│   │   ├── run/            Command execution
+│   │   ├── shared/         Models, command queue, Pyodide worker, i18n
+│   │   ├── user/           Login
+│   │   └── web/            Shell, viewers, assistant, terminal, queue
+│   ├── python/manifest.json
+│   ├── scripts/            Vendoring and the container inspect script
+│   ├── tests/
+│   ├── index.html
+│   └── package.json
+└── up.sh
+```
 
-## License
+Addons are loaded from `src/addon/*/ddock/` (listeners, panels, actions, command rewriters). `package.json` lists that folder as an npm workspace. It is empty in this checkout. The `org.infobim` rewriter turns `ontobdc container …` into `infobim project …` and other `ontobdc` commands into `infobim`.
 
-Licensed under the [Apache License 2.0](LICENSE).
+Installing a system (this shell plus the packages named by a `system.obdc`) is done by [ontobdc-view](https://github.com/EliasMPJunior/ontobdc-view):
+
+```text
+ontobdc view ddock --install [github-address]
+ontobdc view ddock --update
+```
+
+`ontobdc ddock` in ontobdc forwards to that package. `--install` reads `system.obdc` in the current directory and, when given an address, the GitHub repository of dDock (otherwise the OntoBDC dDock repository, branch `master`, else `main`). `--update` downloads that dDock and its packages again and rebuilds. Neither command is required to run this checkout.
+
+## Related repositories
+
+| Repository | Role |
+| --- | --- |
+| [ontobdc-wip](https://github.com/EliasMPJunior/ontobdc-wip) | OntoBDC engine and the `ontobdc` CLI (`ontobdc` 0.27.1) |
+| [infobim-wip](https://github.com/EliasMPJunior/infobim-wip) | InfoBIM CLI and engine (`infobim` 0.18.0 on PyPI): projects, IFC, federation, merge |
+| [databim.tech](https://github.com/EliasMPJunior/databim.tech) | Web app. The `org.infobim` addon is the IFC view, Data Environment (disciplines and bSDD labels), and Coordination (IDS validation and merge of picked models) |
+| [ontobdc-addon](https://github.com/EliasMPJunior/ontobdc-addon) | Annotation, productivity, and social panels, and the `brasibim` addon |
+| [brasibim](https://github.com/EliasMPJunior/brasibim) | Django server used when `override.runtime` is `server` |
+| [ontobdc-view](https://github.com/EliasMPJunior/ontobdc-view) | `ontobdc view ddock --install` / `--update` |
+| [brasidatacenter](https://github.com/EliasMPJunior/brasidatacenter) | Usage ontology the assistant matches against (`ontology/tool/ontobdc/usage`) |
+
+Built by BrasiData (Elias Paixão, [EliasMPJunior](https://github.com/EliasMPJunior)).

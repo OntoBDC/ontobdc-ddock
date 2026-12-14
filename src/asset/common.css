@@ -31,6 +31,9 @@
   @keyframes python-status-pulse { 50% { opacity: 0.35; } }
   @media (prefers-reduced-motion: reduce) { .python-status[data-state="loading"] svg { animation: none; } }
   .python-status svg { width: 18px; height: 18px; }
+  /* What the runtime is doing while it loads; on a phone the assistant says it, as the Home is not on screen. */
+  .python-status-text { margin-left: 6px; white-space: nowrap; color: var(--text-secondary); }
+  @media (width <= 768px) { .python-status-text { display: none; } }
   .python-status::after { content: '|'; margin-left: 8px; color: var(--border-strong); }
   .statusbar-permission::after { content: '|'; margin-left: 8px; color: var(--border-strong); }
   .statusbar-container-availability { display: none; white-space: nowrap; }
@@ -230,11 +233,14 @@
   }
   .home-start { max-width: 480px; margin: 0; text-align: left; }
   .home-loading { display: flex; align-items: center; gap: 12px; color: var(--text-secondary); font-size: 14px; }
-  .panel-loading { position: fixed; inset: 0; z-index: 60; display: flex; align-items: center; justify-content: center; background: rgba(0, 0, 0, .55); }
+  .panel-loading { position: fixed; inset: 0; z-index: 60; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(0, 0, 0, .55); color: #fff; font-size: 14px; }
   .panel-loading .home-spinner { width: 36px; height: 36px; border-width: 4px; }
+  .panel-loading-label { padding: 0 24px; text-align: center; }
   /* The whole application darkened, with a spinner and what is going on, while something that takes a while is done: over everything, menus included. */
   .busy-overlay { position: fixed; inset: 0; z-index: 10000; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 14px; background: rgba(0, 0, 0, .6); color: #fff; font-size: 14px; }
   .busy-overlay .home-spinner { width: 36px; height: 36px; border-width: 4px; border-color: rgba(255, 255, 255, .3); border-top-color: #fff; }
+  /* While the application is darkened for something that takes a while, the one that darkens a tab that is reading would only darken it again, with a second spinner at the same place. */
+  body:has(.busy-overlay) .panel-loading { display: none; }
   .home-spinner { width: 18px; height: 18px; border: 2px solid var(--border-input); border-top-color: var(--text-link); border-radius: 50%; animation: home-spin .8s linear infinite; }
   @keyframes home-spin { to { transform: rotate(360deg); } }
   @media (prefers-reduced-motion: reduce) { .home-spinner { animation-duration: 2.4s; } }

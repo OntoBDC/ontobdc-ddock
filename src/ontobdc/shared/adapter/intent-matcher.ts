@@ -1,7 +1,11 @@
 import type { FeatureExtractionPipeline } from '@huggingface/transformers';
+import manifest from '../../../scripts/model-manifest.json';
 
 /** Multilingual, so a message in Portuguese, Spanish or English finds the command whichever language its utterances are in. */
-export const INTENT_MODEL = 'Xenova/multilingual-e5-small';
+export const INTENT_MODEL: string = manifest.model;
+
+/** Where the application serves the model from: `public/models`, vendored by scripts/vendor-model.mjs, whose manifest lists its files. */
+const MODEL_URL = `${import.meta.env.BASE_URL}models/${INTENT_MODEL}/`;
 
 /** One way a person asks for an interpretation of a command, as the usage ontology has it. */
 export type InterpretationUtterance = {
@@ -31,6 +35,34 @@ const PREFIX = 'query: ';
 
 let loading: Promise<FeatureExtractionPipeline> | null = null;
 
+/** Whether the response is a page and not a file: a server that has not the file asked for answers with the page of the application. */
+const isPage = (response: Response): boolean => response.headers.get('content-type')?.startsWith('text/html') === true;
+
+/**
+ * The library keeps in the browser, for good and ahead of the server, every file of the model that answers with a 200, and the dev server
+ * answers a file it has not with the page of the application and a 200: a model that was not vendored, once, would leave pages in the
+ * place of its files, and every message would fail on them after the model is there. So the library is not asked for anything before
+ * the files are known to be served, and the pages that an earlier load kept are dropped.
+ *
+ * Raises:
+ *   Error: a file of the model is not served, or is served as the page of the application.
+ */
+async function ensureModelServed(keptIn: string | null): Promise<void> {
+  for (const { path } of manifest.files) {
+    const response = await fetch(`${MODEL_URL}${path}`, { method: 'HEAD' });
+    if (!response.ok || isPage(response)) {
+      const answer = response.ok ? 'the page of the application' : `HTTP ${response.status}`;
+      throw new Error(`The language model of the assistant is not served: ${MODEL_URL}${path} answers ${answer}. Vendor it with "npm run model:vendor" and build the application again.`);
+    }
+  }
+  if (keptIn === null) return;
+  const cache = await caches.open(keptIn);
+  for (const request of await cache.keys()) {
+    const kept = await cache.match(request);
+    if (kept && isPage(kept)) await cache.delete(request);
+  }
+}
+
 /**
  * The library that runs the model, and the runtime it runs on, come with the model: the application that never reads a message in the
  * browser (the one whose commands run at the server) downloads none of them.
@@ -48,6 +80,7 @@ async function createExtractor(): Promise<FeatureExtractionPipeline> {
   env.allowLocalModels = true;
   env.localModelPath = `${import.meta.env.BASE_URL}models/`;
   env.backends.onnx.wasm!.wasmPaths = { mjs: ortModule, wasm: ortWasm };
+  await ensureModelServed(env.useBrowserCache ? env.cacheKey : null);
   return pipeline('feature-extraction', INTENT_MODEL, { dtype: 'q8' });
 }
 

@@ -144,6 +144,7 @@ export default function makeExplorer(): Mountable {
       id: action.id,
       label: action.label,
       icon: action.icon,
+      disabled: action.unavailable?.(item) !== undefined,
       event: 'presentation.explorer.file.action.requested',
       data: { action: action.id },
     }));

@@ -26,7 +26,7 @@ const CONFIG_COMPONENTS = ['container', 'project'];
 function withConfig(command: RewrittenCommand): RewrittenCommand {
   const { argv } = command;
   if (!CONFIG_COMPONENTS.includes(argv[1] ?? '') || !CONFIG_FLAGS.some((flag) => argv.includes(flag)) || argv.includes('--config')) return command;
-  return { ...command, argv: [...argv, '--config', Config.constraintBody()] };
+  return { ...command, argv: [...argv, '--config', Config.containerBody()] };
 }
 
 /**
@@ -57,4 +57,9 @@ export function commandPrograms(): string[] {
 /** The packages the rewriters run on, besides the ones of the core. */
 export function commandPackages(): CommandPackage[] {
   return rewriters().flatMap((rewriter) => rewriter.packages ?? []);
+}
+
+/** Whether the commands of the application list the kinds of things (`ontobdc context --kind --inspect`): a rewriter says its program does. */
+export function commandKinds(): boolean {
+  return rewriters().some((rewriter) => rewriter.kinds === true);
 }

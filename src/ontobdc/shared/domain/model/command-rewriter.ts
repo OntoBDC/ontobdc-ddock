@@ -24,4 +24,10 @@ export type CommandRewriter = {
   programs?: string[];
   /** The packages the addon runs on, shown with the others in the about menu. */
   packages?: CommandPackage[];
+  /**
+   * Whether the programs the addon runs list the kinds of things its commands are asked for by name (`ontobdc context --kind --inspect`: a
+   * door, a fire door), which the assistant reads to understand a message that names one. `ontobdc` itself does not list them: an
+   * application with no addon that does has no way of asking for a kind.
+   */
+  kinds?: boolean;
 };

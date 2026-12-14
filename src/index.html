@@ -9,14 +9,39 @@
     <style>
       /* What the page shows from the first frame until the application draws itself over it. */
       html, body { margin: 0; background: #181818; }
-      .boot-splash { position: fixed; inset: 0; display: grid; place-items: center; background: #181818; }
+      .boot-splash { position: fixed; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; background: #181818; color: #a0a0a0; font: 14px system-ui, sans-serif; }
+      .boot-splash-text { margin: 0; }
       .boot-splash-spinner { width: 36px; height: 36px; border: 3px solid #3a3a3a; border-top-color: #1f9fdd; border-radius: 50%; animation: boot-splash-spin 0.9s linear infinite; }
       @keyframes boot-splash-spin { to { transform: rotate(360deg); } }
       @media (prefers-reduced-motion: reduce) { .boot-splash-spinner { animation-duration: 3s; } }
     </style>
   </head>
   <body>
-    <div id="app"><div class="boot-splash" role="status" aria-label="Loading"><div class="boot-splash-spinner"></div></div></div>
+    <div id="app"><div class="boot-splash" role="status"><div class="boot-splash-spinner"></div><p class="boot-splash-text" data-i18n="loading"></p></div></div>
+    <script>
+      // The language of the page before the application is loaded, found as the application finds its own
+      // (ontobdc/shared/plugin/i18n): the one the person chose in it, else the first of the languages of the browser that
+      // the page speaks, else English. Keep the languages in step with the locale files of the application.
+      (() => {
+        const M = {
+          en: { loading: 'Loading the application…' },
+          'pt-BR': { loading: 'Carregando a aplicação…' },
+          'es-ES': { loading: 'Cargando la aplicación…' },
+        };
+        const locales = Object.keys(M);
+        const match = (tag) => {
+          const lower = tag.toLowerCase();
+          const base = lower.split('-')[0];
+          return locales.find((locale) => locale.toLowerCase() === lower)
+            ?? locales.find((locale) => locale.toLowerCase() === base)
+            ?? locales.find((locale) => locale.toLowerCase().split('-')[0] === base);
+        };
+        const stored = localStorage.getItem('ontobdc.locale');
+        const locale = locales.includes(stored) ? stored : (navigator.languages.map(match).find(Boolean) ?? 'en');
+        document.documentElement.lang = locale;
+        document.querySelectorAll('[data-i18n]').forEach((element) => { element.textContent = M[locale][element.dataset.i18n]; });
+      })();
+    </script>
     <script type="module" src="/ontobdc/web/main.ts"></script>
   </body>
 </html>

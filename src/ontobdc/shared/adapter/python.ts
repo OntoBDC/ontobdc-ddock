@@ -4,6 +4,7 @@ import { commandCacheKey, commandCache } from '@/ontobdc/shared/adapter/command-
 import { CommandQueue } from '@/ontobdc/shared/adapter/command-queue';
 import { commandWritesToMount } from '@/ontobdc/shared/adapter/python-sync';
 import type { PythonWorkerRequest, PythonWorkerResponse } from '@/ontobdc/shared/domain/model/python-message';
+import type { PythonLoadStage } from '@/ontobdc/shared/domain/model/python-state';
 
 type PendingKind = 'command' | 'feature-message' | 'command-utterances' | 'package-versions';
 
@@ -16,6 +17,8 @@ const CACHED = 'cache';
 /** Register the runtime and command bridge; startup is triggered only by the layout event. */
 export function initPython(): () => void {
   let ready = false;
+  /** The step of loading the runtime is at: set from when it starts loading until it is ready, or it failed, or it was stopped. */
+  let stage: PythonLoadStage | undefined;
   let worker: Worker | null = null;
   /** Every request the queue holds or runs, by the kind of answer it waits for. */
   const kinds = new Map<string, PendingKind>();
@@ -69,6 +72,7 @@ export function initPython(): () => void {
     worker?.terminate();
     worker = null;
     ready = false;
+    stage = undefined;
     eventBus.publish('presentation.python.failed', 'python', { message });
     failRequests(message);
   };
@@ -121,7 +125,7 @@ export function initPython(): () => void {
 
   const unsubscribe = [
     eventBus.subscribe('presentation.python.state.requested', () => {
-      eventBus.publish('presentation.python.state.reported', 'python', { ready });
+      eventBus.publish('presentation.python.state.reported', 'python', { ready, stage });
     }),
     eventBus.subscribe('presentation.python.command.requested', ({ payload }) => {
       if (!payload) return;
@@ -161,6 +165,7 @@ export function initPython(): () => void {
     }),
     eventBus.subscribe('presentation.main.layout.loaded', async () => {
       if (worker) return;
+      stage = 'runtime';
       eventBus.publish('presentation.python.loading', 'python');
       // What the worker downloads goes through the cache when it is there before the worker is.
       await setUpCaching();
@@ -169,9 +174,13 @@ export function initPython(): () => void {
         worker = new Worker(new URL('./python-worker.ts', import.meta.url), { type: 'module' });
         worker.onmessage = ({ data }: MessageEvent<PythonWorkerResponse>) => {
           if (data.type === 'failed') return fail(data.message);
-          if (data.type === 'progress') return eventBus.publish('presentation.python.progress', 'python', { stage: data.stage });
+          if (data.type === 'progress') {
+            stage = data.stage;
+            return eventBus.publish('presentation.python.progress', 'python', { stage: data.stage });
+          }
           if (data.type === 'ready') {
             ready = true;
+            stage = undefined;
             eventBus.publish('presentation.python.ready', 'python', { ontobdcVersion: data.ontobdcVersion });
             return;
           }
@@ -242,6 +251,7 @@ export function initPython(): () => void {
     worker?.terminate();
     worker = null;
     ready = false;
+    stage = undefined;
     if (wasActive) eventBus.publish('presentation.python.disconnected', 'python');
     failRequests('The Python runtime was stopped.');
   };

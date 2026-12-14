@@ -270,6 +270,9 @@ export const esES: Messages = {
 
   'python.loading': 'Cargando el runtime de Python…',
   'python.ready': 'Runtime de Python listo.',
+  'python.stage.runtime': 'Iniciando el runtime de Python…',
+  'python.stage.packages': 'Cargando los paquetes de Python…',
+  'python.stage.wheels': 'Instalando los paquetes del proyecto…',
   'viewer.loading': 'Cargando el modelo…',
   'viewer.error': 'No se pudo abrir el modelo: {message}',
   'viewer.notFound': "El archivo no está {in_the_kind}.",

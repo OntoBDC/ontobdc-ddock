@@ -270,6 +270,9 @@ export const ptBR: Messages = {
 
   'python.loading': 'Carregando o runtime Python…',
   'python.ready': 'Runtime Python pronto.',
+  'python.stage.runtime': 'Iniciando o runtime do Python…',
+  'python.stage.packages': 'Carregando os pacotes do Python…',
+  'python.stage.wheels': 'Instalando os pacotes do projeto…',
   'viewer.loading': 'Carregando o modelo…',
   'viewer.error': 'Não foi possível abrir o modelo: {message}',
   'viewer.notFound': "O arquivo não está {in_the_kind}.",

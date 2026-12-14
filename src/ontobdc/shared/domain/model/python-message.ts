@@ -8,6 +8,7 @@ import type {
   PythonPackageVersionsRequest,
   PythonPackageVersionsResult,
 } from './python-command';
+import type { PythonLoadStage } from './python-state';
 
 /** Internal transport messages. Application modules communicate through events. */
 export type PythonWorkerRequest =
@@ -20,7 +21,7 @@ export type PythonWorkerRequest =
   | { type: 'invalidate'; paths?: string[] };
 
 export type PythonWorkerResponse =
-  | { type: 'progress'; stage: 'runtime' | 'packages' | 'wheels' }
+  | { type: 'progress'; stage: PythonLoadStage }
   | { type: 'ready'; ontobdcVersion: string }
   | { type: 'failed'; message: string }
   | ({ type: 'result' } & PythonCommandResult)

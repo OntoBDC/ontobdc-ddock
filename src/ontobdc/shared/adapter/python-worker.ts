@@ -4,6 +4,7 @@ import { MountSession, type RuntimeFs } from './python-mount';
 import { commandForcesPull, commandWritesToMount } from './python-sync';
 import type { PythonCommandUtterancesResult } from '@/ontobdc/shared/domain/model/python-command';
 import type { PythonWorkerRequest, PythonWorkerResponse } from '@/ontobdc/shared/domain/model/python-message';
+import type { PythonLoadStage } from '@/ontobdc/shared/domain/model/python-state';
 
 const pythonBase = new URL(`${import.meta.env.BASE_URL}python/`, self.location.origin).href;
 let runtime: Promise<PyodideAPI> | null = null;
@@ -25,7 +26,7 @@ async function readFileList(file: string): Promise<string[]> {
 
 /** Load only the vendored runtime and packages, without blocking the UI thread. */
 async function startPython(): Promise<PyodideAPI> {
-  const progress = (stage: 'runtime' | 'packages' | 'wheels'): void => self.postMessage({ type: 'progress', stage } satisfies PythonWorkerResponse);
+  const progress = (stage: PythonLoadStage): void => self.postMessage({ type: 'progress', stage } satisfies PythonWorkerResponse);
   progress('runtime');
   const { loadPyodide } = await import(/* @vite-ignore */ `${pythonBase}pyodide/pyodide.mjs`) as typeof import('pyodide');
   const python = await loadPyodide({ indexURL: `${pythonBase}pyodide/` });

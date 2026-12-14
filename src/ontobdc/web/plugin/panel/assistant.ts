@@ -4,6 +4,7 @@ import { presentCommandResult, presentCreatedEntity } from '@/ontobdc/web/adapte
 import { renderPlainMessage } from '@/ontobdc/web/adapter/terminal-message';
 import { createsEntity, MESSAGE_COMMAND_SOURCE } from '@/ontobdc/shared/adapter/message-command';
 import { isMobile } from '@/ontobdc/shared/adapter/viewport';
+import { pythonStageKey, watchPython } from '@/ontobdc/shared/adapter/python-state';
 import { keepListing, listingOf } from '@/ontobdc/shared/adapter/listing-store';
 import { watchAssistantWork } from '@/ontobdc/shared/adapter/assistant-work';
 import { renderOptions } from '@/ontobdc/shared/adapter/message-options';
@@ -11,6 +12,7 @@ import { messageNodes } from '@/ontobdc/shared/adapter/message-text';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
 import type { CommandQueueItem } from '@/ontobdc/shared/domain/model/command-queue';
 import type { CommandExecutionResult } from '@/ontobdc/shared/domain/model/command-execution';
+import type { PythonLoadStage } from '@/ontobdc/shared/domain/model/python-state';
 
 // The plugin keeps listening after Dockview disposes the mounted panel.
 let reopenScheduled = false;
@@ -131,7 +133,7 @@ export default function makeAssistant(): Mountable {
     showEnd();
   });
 
-  // On a phone the Home is not on screen: the runtime that is still loading is told here, with the same spinner.
+  // On a phone the Home is not on screen: the runtime that is still loading is told here, with the same spinner, and what it is doing.
   if (isMobile()) {
     const python = document.createElement('div');
     python.className = 'assistant-python';
@@ -140,21 +142,19 @@ export default function makeAssistant(): Mountable {
     spinner.className = 'home-spinner';
     spinner.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
-    label.textContent = translate('home.loading.python');
+    const describe = (stage?: PythonLoadStage): void => {
+      const key = stage ? pythonStageKey(stage) : 'home.loading.python';
+      label.dataset.i18n = key;
+      label.textContent = translate(key);
+    };
+    describe();
     python.append(spinner, label);
     element.appendChild(python);
-    const show = (ready: boolean): void => {
+    optionStops.push(watchPython('assistant', ({ ready, stage }) => {
+      describe(stage);
       python.hidden = ready;
       showEnd();
-    };
-    optionStops.push(
-      eventBus.subscribe('presentation.python.state.reported', ({ payload }) => show(payload?.ready ?? false)),
-      eventBus.subscribe('presentation.python.ready', () => show(true)),
-      eventBus.subscribe('presentation.python.loading', () => show(false)),
-      eventBus.subscribe('presentation.python.failed', () => show(false)),
-      eventBus.subscribe('presentation.python.disconnected', () => show(false)),
-    );
-    eventBus.publish('presentation.python.state.requested', 'assistant');
+    }));
   }
 
   // On a phone the queue is not on screen: what runs is shown below the conversation, a line for each command that

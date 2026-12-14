@@ -266,6 +266,9 @@ export const en = {
 
   'python.loading': 'Loading Python runtime…',
   'python.ready': 'Python runtime ready.',
+  'python.stage.runtime': 'Starting the Python runtime…',
+  'python.stage.packages': 'Loading the Python packages…',
+  'python.stage.wheels': 'Installing the packages of the project…',
   'viewer.loading': 'Loading model…',
   'viewer.error': 'Could not open the model: {message}',
   'viewer.notFound': "The file is not in {the_kind}.",

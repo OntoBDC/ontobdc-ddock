@@ -2,9 +2,11 @@ import { failureParts, unwrapMachineError } from '@/ontobdc/shared/adapter/failu
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { homeTabClosed, homeTabOpened } from '@/ontobdc/shared/adapter/home-tab';
 import { messageNodes } from '@/ontobdc/shared/adapter/message-text';
+import { pythonStageKey, watchPython } from '@/ontobdc/shared/adapter/python-state';
 import { Runtime } from '@/ontobdc/shared/adapter/runtime';
 import { applyTranslations, translate as t, type MessageKey } from '@/ontobdc/shared/plugin/i18n';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
+import type { PythonState } from '@/ontobdc/shared/domain/model/python-state';
 
 export { makeHome as default };
 
@@ -103,7 +105,8 @@ const canCreate = (): boolean => 'showDirectoryPicker' in window;
 export function makeHome(): Mountable {
   const root = document.createElement('div');
   root.className = 'panel-content home';
-  let pythonReady = false;
+  /** What the Python runtime is at: until it is ready, the loading indicator says what it is doing. */
+  let python: PythonState = { ready: false };
   /** Whether the person is logged in: connecting to a remote workspace needs it. */
   let loggedIn = false;
   let state: 'start' | 'form' | 'loading' | 'cleared' = 'start';
@@ -190,6 +193,10 @@ export function makeHome(): Mountable {
     input.focus();
   };
 
+  /** What the loading indicator says: what the workspace waits for, once Python is ready; until then, what Python is doing. */
+  const loadingLabel = (key: MessageKey): MessageKey =>
+    python.ready ? key : python.stage ? pythonStageKey(python.stage) : 'home.loading.python';
+
   const renderLoading = (key: MessageKey): void => {
     state = 'loading';
     loadingKey = key;
@@ -202,7 +209,7 @@ export function makeHome(): Mountable {
     spinner.setAttribute('aria-hidden', 'true');
     const label = document.createElement('span');
     label.className = 'home-loading-label';
-    label.dataset.i18n = pythonReady ? key : 'home.loading.python';
+    label.dataset.i18n = loadingLabel(key);
     box.append(spinner, label);
     root.replaceChildren(box);
     applyTranslations(root);
@@ -215,9 +222,9 @@ export function makeHome(): Mountable {
     label.textContent = t(key);
   };
 
-  const updatePython = (ready: boolean): void => {
-    pythonReady = ready;
-    if (state === 'loading') setLoadingLabel(ready ? loadingKey : 'home.loading.python');
+  const updatePython = (now: PythonState): void => {
+    python = now;
+    if (state === 'loading') setLoadingLabel(loadingLabel(loadingKey));
   };
   const clearContainer = (): void => {
     state = 'cleared';
@@ -236,10 +243,7 @@ export function makeHome(): Mountable {
     eventBus.subscribe('presentation.home.message.requested', ({ payload }) => {
       if (payload) say(payload.text);
     }),
-    eventBus.subscribe('presentation.python.state.reported', ({ payload }) => updatePython(payload?.ready ?? false)),
-    eventBus.subscribe('presentation.python.loading', () => updatePython(false)),
-    eventBus.subscribe('presentation.python.failed', () => updatePython(false)),
-    eventBus.subscribe('presentation.python.disconnected', () => updatePython(false)),
+    watchPython('home', updatePython),
     eventBus.subscribe('presentation.container.state.reported', ({ payload }) => {
       if (payload?.container) clearContainer();
     }),
@@ -251,7 +255,6 @@ export function makeHome(): Mountable {
     }),
     eventBus.subscribe('presentation.container.folder.picked', () => renderLoading('home.loading.workspace')),
     eventBus.subscribe('presentation.container.inspect.started', () => renderLoading('home.loading.workspace')),
-    eventBus.subscribe('presentation.python.ready', () => updatePython(true)),
     eventBus.subscribe('presentation.user.login.succeeded', () => {
       loggedIn = true;
       applyLogin();
@@ -277,7 +280,6 @@ export function makeHome(): Mountable {
 
   homeTabOpened();
   renderStart();
-  eventBus.publish('presentation.python.state.requested', 'home');
   eventBus.publish('presentation.container.state.requested', 'home');
   return {
     element: root,

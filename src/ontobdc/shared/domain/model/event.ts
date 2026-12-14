@@ -9,6 +9,7 @@ import type {
   FeatureMessageOption,
   PythonFeatureMessageResult,
 } from '@/ontobdc/shared/domain/model/python-command';
+import type { PythonLoadStage, PythonState } from '@/ontobdc/shared/domain/model/python-state';
 import type { CommandExecutionResult } from '@/ontobdc/shared/domain/model/command-execution';
 import type { CommandQueueSnapshot, RemoteCommandsSnapshot } from '@/ontobdc/shared/domain/model/command-queue';
 import type { ServerAnswer } from '@/ontobdc/shared/domain/model/server-answer';
@@ -187,7 +188,7 @@ type CoreEvents = {
   /** The Python worker is loading the runtime and its local packages. */
   'presentation.python.loading': undefined;
   /** The runtime is at one of the steps of loading: the runtime itself, the packages of Pyodide, the wheels of the project. */
-  'presentation.python.progress': { stage: 'runtime' | 'packages' | 'wheels' };
+  'presentation.python.progress': { stage: PythonLoadStage };
   /** The runtime is ready; the Python of the browser says the installed OntoBDC version, and the server, which is ready with the page, none. */
   'presentation.python.ready': { ontobdcVersion?: string };
   /** Python initialization failed; ready remains false. */
@@ -196,7 +197,8 @@ type CoreEvents = {
   'presentation.python.disconnected': undefined;
   /** Query readiness through the bus, including after a panel is remounted. */
   'presentation.python.state.requested': undefined;
-  'presentation.python.state.reported': { ready: boolean };
+  /** What the runtime is at: ready, or at which step of loading it is, so a panel mounted while it loads says the step too. */
+  'presentation.python.state.reported': PythonState;
   /** Correlated CLI requests and replies; callers never import the runtime adapter. */
   'presentation.python.command.requested': PythonCommandRequest;
   'presentation.python.command.completed': PythonCommandResult;

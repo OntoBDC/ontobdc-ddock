@@ -180,14 +180,18 @@ export class Config {
   }
 
   /**
-   * The `constraint` of the config, as the body of the `--config` the commands that refresh or check a container are
-   * given: the config reduced to that key, in YAML. A config that declares none gives an empty `constraint`, which
-   * is what the container is brought to as well: the constraints it holds are the ones of the config, no more.
+   * What the config declares for the containers, as the body of the `--config` the commands that refresh or check a container are
+   * given: the config reduced to the `constraint` mapping and the `machine_packages` list, in YAML. A config that declares none gives
+   * them empty, which is what the container is brought to as well: it holds what the config declares, no more.
    */
-  static constraintBody(): string {
-    const value = valueAt('constraint');
-    if (value !== undefined && !isDocument(value)) throw new Error('The config has "constraint" as something other than a mapping.');
-    return stringify({ constraint: value ?? {} });
+  static containerBody(): string {
+    const constraint = valueAt('constraint');
+    if (constraint !== undefined && !isDocument(constraint)) throw new Error('The config has "constraint" as something other than a mapping.');
+    const packages = valueAt('machine_packages');
+    if (packages !== undefined && (!Array.isArray(packages) || !packages.every((name) => typeof name === 'string' && name.trim()))) {
+      throw new Error('The config has "machine_packages" as something other than a list of package names.');
+    }
+    return stringify({ constraint: constraint ?? {}, machine_packages: packages ?? [] });
   }
 
   /** The addons, in order, whose `plugin/command` rewriters change the commands before they run. */

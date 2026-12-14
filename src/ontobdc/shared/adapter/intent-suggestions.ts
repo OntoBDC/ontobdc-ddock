@@ -1,6 +1,7 @@
 import { activeEntityId } from '@/ontobdc/shared/adapter/active-panel';
 import { commentsOf } from '@/ontobdc/shared/adapter/comment-format';
 import { splitCommandLine } from '@/ontobdc/shared/adapter/command-line';
+import { commandKinds } from '@/ontobdc/shared/adapter/command-rewriter';
 import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
 import { containerKindForms } from '@/ontobdc/shared/adapter/container-kind';
 import { commandNeedsContainer } from '@/ontobdc/shared/adapter/python-sync';
@@ -52,7 +53,8 @@ function matcherFor(language: string): Promise<IntentMatcher> {
     await waitForPythonReady();
     const { utterances, greetings } = await runCommandUtterancesQuery(SOURCE, language);
     const named = containerWordWritten(language);
-    kindWays.set(language, utterances.filter(asksForKind));
+    // The kinds are listed by the program of an addon, not by `ontobdc`: where no addon lists them there is no way of asking for one.
+    kindWays.set(language, commandKinds() ? utterances.filter(asksForKind) : []);
     const expanded = await withEntityNames(utterances.filter((item) => !asksForKind(item)), language);
     const interpretations = expanded.map((item) => ({ ...item, utterance: item.requires === undefined ? named(item.utterance) : item.utterance, label: named(item.label) }));
     matches.set(language, interpretations);

@@ -16,6 +16,8 @@ export type FileAction = {
   panels: readonly string[];
   /** Whether the entry is in the menu of the file with this path in the container. */
   applies: (path: string) => boolean;
+  /** The reason the entry is shown disabled for the file, when it cannot be used on it now; none when it can. */
+  unavailable?: (path: string) => MessageKey | undefined;
 };
 
 /** The entries of the core, which an action of an addon cannot take the name of. */
