@@ -39,6 +39,48 @@ let loading: Promise<FeatureExtractionPipeline> | null = null;
 const isPage = (response: Response): boolean => response.headers.get('content-type')?.startsWith('text/html') === true;
 
 /**
+ * The paths a file of the model is served at: its own, or, for a file the manifest says in more than one part, one for each part
+ * (`<path>.part0`, `<path>.part1`, …). The site of the application is a git repository, which refuses a file over 100 MB, and the
+ * model is bigger: scripts/vendor-model.mjs writes it in parts.
+ */
+const servedPaths = (path: string, parts: number): string[] =>
+  parts === 1 ? [path] : Array.from({ length: parts }, (_, index) => `${path}.part${index}`);
+
+/** The files served in parts, joined: each once, and again only after a join that failed. */
+const joined = new Map<string, Promise<Blob>>();
+
+/**
+ * The file the library asks for, joined from its parts.
+ *
+ * Raises:
+ *   Error: a part is not served.
+ */
+function joinParts(address: string, path: string, parts: number): Promise<Blob> {
+  const kept = joined.get(address);
+  if (kept) return kept;
+  const join = Promise.all(servedPaths(path, parts).map(async (served) => {
+    const response = await fetch(`${MODEL_URL}${served}`);
+    if (!response.ok) throw new Error(`A part of the language model of the assistant is not served: ${MODEL_URL}${served} answers HTTP ${response.status}.`);
+    return response.blob();
+  })).then((blobs) => new Blob(blobs, { type: 'application/octet-stream' }));
+  joined.set(address, join);
+  join.catch(() => { if (joined.get(address) === join) joined.delete(address); });
+  return join;
+}
+
+/** The fetch the library loads the model with: a file served in parts is answered whole, joined from them; any other is fetched. */
+function fetchModelFile(input: string | URL, init?: RequestInit): Promise<Response> {
+  const page = globalThis.location.href;
+  const address = new URL(String(input), page).href;
+  const split = manifest.files.find(({ path, parts }) => parts > 1 && new URL(`${MODEL_URL}${path}`, page).href === address);
+  if (!split) return fetch(input, init);
+  return joinParts(address, split.path, split.parts).then((blob) => new Response(blob, {
+    status: 200,
+    headers: { 'content-type': 'application/octet-stream', 'content-length': String(blob.size) },
+  }));
+}
+
+/**
  * The library keeps in the browser, for good and ahead of the server, every file of the model that answers with a 200, and the dev server
  * answers a file it has not with the page of the application and a 200: a model that was not vendored, once, would leave pages in the
  * place of its files, and every message would fail on them after the model is there. So the library is not asked for anything before
@@ -48,11 +90,13 @@ const isPage = (response: Response): boolean => response.headers.get('content-ty
  *   Error: a file of the model is not served, or is served as the page of the application.
  */
 async function ensureModelServed(keptIn: string | null): Promise<void> {
-  for (const { path } of manifest.files) {
-    const response = await fetch(`${MODEL_URL}${path}`, { method: 'HEAD' });
-    if (!response.ok || isPage(response)) {
-      const answer = response.ok ? 'the page of the application' : `HTTP ${response.status}`;
-      throw new Error(`The language model of the assistant is not served: ${MODEL_URL}${path} answers ${answer}. Vendor it with "npm run model:vendor" and build the application again.`);
+  for (const { path, parts } of manifest.files) {
+    for (const served of servedPaths(path, parts)) {
+      const response = await fetch(`${MODEL_URL}${served}`, { method: 'HEAD' });
+      if (!response.ok || isPage(response)) {
+        const answer = response.ok ? 'the page of the application' : `HTTP ${response.status}`;
+        throw new Error(`The language model of the assistant is not served: ${MODEL_URL}${served} answers ${answer}. Vendor it with "npm run model:vendor" and build the application again.`);
+      }
     }
   }
   if (keptIn === null) return;
@@ -79,6 +123,7 @@ async function createExtractor(): Promise<FeatureExtractionPipeline> {
   env.allowRemoteModels = false;
   env.allowLocalModels = true;
   env.localModelPath = `${import.meta.env.BASE_URL}models/`;
+  env.fetch = fetchModelFile;
   env.backends.onnx.wasm!.wasmPaths = { mjs: ortModule, wasm: ortWasm };
   await ensureModelServed(env.useBrowserCache ? env.cacheKey : null);
   return pipeline('feature-extraction', INTENT_MODEL, { dtype: 'q8' });
