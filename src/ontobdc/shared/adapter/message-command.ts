@@ -19,8 +19,8 @@ export function isCommandLine(text: string): boolean {
 }
 
 /**
- * Whether a command line creates an entity, the program being one the runtime runs (`ontobdc`, or the ones the addons run,
- * `infobim`): `… --entity <type> … --create …`, or the creation of an annotation, `… annotate … --title …` with no `--guid`
+ * Whether a command line creates an entity, the program being one the runtime runs (`ontobdc`, or one an addon runs):
+ * `… --entity <type> … --create …`, or the creation of an annotation, `… annotate … --title …` with no `--guid`
  * (the one that names an annotation is its update).
  */
 export function createsEntity(text: string): boolean {

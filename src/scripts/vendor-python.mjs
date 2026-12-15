@@ -23,7 +23,7 @@
  */
 import { createHash } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync, readdirSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync, copyFileSync, readdirSync, statSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -103,8 +103,36 @@ const pinnedPythonVersions = readPinnedPythonVersions();
 const manifest = syncManifestWithSystem(JSON.parse(manifestText), pinnedPythonVersions);
 // The wheels of this project's own packages are built from their source when it is found.
 const built = buildLocalWheels(manifest, { force: FORCE });
+/**
+ * The Python code of the addons of the workspace: for each addon folder (`addon/<name>`) that has an `ontobdc/__init__.py`,
+ * its Python files, by the path inside `ontobdc/`. The browser writes them where OntoBDC reads the code of an addon.
+ */
+function readAddonSources() {
+  const addons = new Map();
+  const base = join(ROOT, 'addon');
+  if (!existsSync(base)) return addons;
+  for (const name of readdirSync(base).sort()) {
+    const code = join(base, name, 'ontobdc');
+    if (!existsSync(join(code, '__init__.py'))) continue;
+    const files = [];
+    const walk = (directory, prefix) => {
+      for (const entry of readdirSync(directory).sort()) {
+        if (entry === '__pycache__') continue;
+        const path = join(directory, entry);
+        if (statSync(path).isDirectory()) walk(path, `${prefix}${entry}/`);
+        else if (entry.endsWith('.py')) files.push({ file: `${prefix}${entry}`, path });
+      }
+    };
+    walk(code, '');
+    addons.set(name, files);
+  }
+  return addons;
+}
+const addonSources = readAddonSources();
+const addonsHash = [...addonSources].map(([name, files]) => [name, files.map(({ file, path }) => [file, sha256(readFileSync(path))])]);
+
 // The committed local wheels are pinned by sha256 in the manifest; the built ones, by the hash of their source.
-const stamp = sha256(JSON.stringify(manifest) + JSON.stringify([...built].map(([name, { hash }]) => [name, hash])));
+const stamp = sha256(JSON.stringify(manifest) + JSON.stringify([...built].map(([name, { hash }]) => [name, hash])) + JSON.stringify(addonsHash));
 
 /**
  * The stamp only says what was vendored, not that it is still there: a cleaned
@@ -305,6 +333,22 @@ async function vendorWheels() {
   console.log(`[python] ${files.length} wheels`);
 }
 
+/** Copies the Python code of the addons into `public/python/addons`, and lists their files in `addons.json`, by addon. */
+function vendorAddons() {
+  const target = join(OUT, 'addons');
+  rmSync(target, { recursive: true, force: true });
+  const listed = {};
+  for (const [name, files] of addonSources) {
+    for (const { file, path } of files) {
+      mkdirSync(dirname(join(target, name, file)), { recursive: true });
+      copyFileSync(path, join(target, name, file));
+    }
+    listed[name] = files.map(({ file }) => file);
+  }
+  writeFileSync(join(OUT, 'addons.json'), JSON.stringify(listed, null, 2));
+  console.log(`[python] ${addonSources.size} addons with Python code`);
+}
+
 // Keep the public directory and its watched files in place. Removing the tree
 // while Vite runs can leave its public-file index stale (JSON URLs then serve
 // index.html). Only invalidate the completion stamp while refreshing assets.
@@ -318,6 +362,7 @@ if (process.argv.includes('--wheels-only')) {
 }
 await vendorPyodide();
 await vendorWheels();
+vendorAddons();
 writeFileSync(join(OUT, 'packages.json'), JSON.stringify(manifest.pyodidePackages, null, 2));
 // What the service worker of the browser needs to know to keep the runtime: its version, and the files it must not keep.
 writeFileSync(join(OUT, 'cache.json'), JSON.stringify({ pyodide: manifest.pyodide, mutable: mutableWheels }, null, 2));

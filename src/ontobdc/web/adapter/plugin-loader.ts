@@ -29,8 +29,12 @@ export async function loadPanelFactories(
 ): Promise<Record<string, PanelFactory>> {
   const factories: Record<string, PanelFactory> = Object.create(null);
 
-  for (const filePath of Object.keys(imports).sort()) {
-    const plugin = await imports[filePath]();
+  // Every module is requested at once, so the load takes one round trip instead of one per file; they are still registered in path order.
+  const filePaths = Object.keys(imports).sort();
+  const plugins = await Promise.all(filePaths.map((filePath) => imports[filePath]()));
+
+  for (const [index, filePath] of filePaths.entries()) {
+    const plugin = plugins[index];
 
     if (filePath.includes('/panel/') && plugin.default !== undefined) {
       const name = filePath.slice(filePath.lastIndexOf('/') + 1, -'.ts'.length);

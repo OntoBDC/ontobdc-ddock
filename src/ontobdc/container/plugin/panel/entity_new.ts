@@ -9,7 +9,6 @@ import type { Mountable } from '@/ontobdc/shared/adapter/view';
 import { getLocale, onLocaleChange, translate } from '@/ontobdc/shared/plugin/i18n';
 
 const ID_PREFIX = 'entity-new:';
-const RDF_TYPE = 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
 
 /**
  * A Surface tab to fill in a new entity of a group of the database. Its fields
@@ -96,7 +95,9 @@ export default function makeEntityNew({ id }: { id: string }): Mountable {
       .filter((field) => !field.default && (field.default_value === undefined || field.default_value === null) && (field.editable === true || field.required === true))
       .sort((a, b) => (a.order ?? 0) - (b.order ?? 0));
     const rows = new Map<string, { term: HTMLElement; detail: HTMLElement; types: string[] }>();
-    const typeField = facade.fields.find((field) => field.maps_to_resource === RDF_TYPE);
+    if (facade.discriminator === undefined) throw new Error('The facade does not say which field decides the fields an entity has: a brasidatacenter that publishes the discriminator of a facade is needed.');
+    const typeField = facade.discriminator === null ? undefined : facade.fields.find((field) => field.identifier === facade.discriminator);
+    if (facade.discriminator !== null && !typeField) throw new Error(`The discriminator ${facade.discriminator} of the facade is not one of its fields.`);
     /** Shows the fields of the type chosen, and hides the ones of other types: a field that names no type is always shown. */
     const applyType = (): void => {
       const chosen = typeField ? (editors.get(typeField.identifier)?.value() ?? initial[typeField.identifier] ?? '').trim() : '';

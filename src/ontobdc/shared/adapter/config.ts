@@ -117,6 +117,15 @@ export class Config {
     return value;
   }
 
+  /** The text of the path in the language: the path holds a text for each language (`override.subtitle`), and the one of the language has to be there and not be blank. */
+  static localized(path: string, language: string): string {
+    const texts = valueAt(path);
+    if (!isDocument(texts)) throw new Error(`The config has no texts at "${path}".`);
+    const text = texts[language];
+    if (typeof text !== 'string' || !text.trim()) throw new Error(`The config has no text at "${path}.${language}".`);
+    return text;
+  }
+
   /** The number at the path; it has to be there and be a number. */
   static number(path: string): number {
     const value = valueAt(path);

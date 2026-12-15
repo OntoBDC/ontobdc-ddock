@@ -10,8 +10,8 @@ const CODE_SUCCESS = 'presentation.main.code.success';
 type CodeSuccess = AppEventMap[typeof CODE_SUCCESS];
 const SOURCE = 'container_on_update_succeeded';
 
-/** The update of the container itself, `ontobdc container --update <source>` or `infobim project --update <source>`, whatever selects the project. */
-const CONTAINER_UPDATE = /^(?:ontobdc container|infobim project)\s(?:.*\s)?--update\s/;
+/** The update of the container itself, `ontobdc container --update <source>`, whatever selects the project. */
+const CONTAINER_UPDATE = /^ontobdc container\s(?:.*\s)?--update\s/;
 /** What names an entity of the container: the update of an entity changes it, and not the container. */
 const ENTITY = /\s--entity\s/;
 

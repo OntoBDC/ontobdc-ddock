@@ -43,53 +43,53 @@
     "sqlite3"
   ],
   "wheels": [
-    "annotated-doc==0.0.5",
+    "annotated-doc==0.0.7",
     "arcp==0.2.1",
     "behave==1.3.3",
-    "chardet==5.2.0",
+    "chardet==7.7.0",
     "colorama==0.4.6",
-    "cucumber-expressions==20.1.0",
-    "cucumber-tag-expressions==11.0.1",
+    "cucumber-expressions==20.2.0",
+    "cucumber-tag-expressions==11.2.0",
     "et-xmlfile==2.0.0",
-    "ezdxf==1.4.4",
-    "frictionless==5.19.1",
+    "ezdxf==1.4.5",
+    "frictionless==5.21.0",
     "html5rdf==1.2.1",
-    "humanize==4.16.0",
-    "importlib-metadata==9.0.1",
+    "humanize==4.17.0",
+    "importlib-metadata==10.2.0",
     "isodate==0.7.2",
     "lark==1.3.1",
-    "linkify-it-py==2.2.0",
-    "markdown-it-py==4.2.0",
-    "marko==2.2.4",
-    "mdit-py-plugins==0.6.1",
+    "linkify-it-py==2.2.1",
+    "markdown-it-py==4.3.0",
+    "marko==2.2.6",
+    "mdit-py-plugins==0.7.0",
     "mdurl==0.1.2",
     "openpyxl==3.1.5",
     "owlrl==7.6.2",
     "parse-type==0.6.6",
-    "parse==1.22.2",
-    "pendulum==3.2.0",
-    "petl==1.7.28",
-    "prettytable==3.18.0",
+    "parse==1.22.4",
+    "pendulum==3.3.0",
+    "petl==1.8.2",
+    "prettytable==3.19.0",
     "pyfiglet==1.0.4",
-    "pyshacl==0.40.1",
-    "python-slugify==9.1.2",
+    "pyshacl==0.40.2",
+    "python-slugify==9.2.1",
     "rdflib==7.6.0",
     "rfc3986==2.0.0",
     "rfc3987==1.3.8",
-    "rocrate==0.15.1",
+    "rocrate==0.17.0",
     "schema==0.7.8",
     "shellingham==1.5.4",
     "simpleeval==1.0.8",
-    "sismic==1.6.13",
+    "sismic==1.7.0",
     "tabulate==0.10.0",
     "text-unidecode==1.3",
     "textual-datepicker==0.2.4",
-    "textual-image==0.12.0",
+    "textual-image==0.14.4",
     "textual==8.2.8",
-    "typer==0.27.2",
-    "typing-inspection==0.4.4",
-    "validators==0.35.0",
-    "zipp==4.1.0"
+    "typer==0.29.3",
+    "typing-inspection==0.4.5",
+    "validators==0.36.0",
+    "zipp==4.1.2"
   ],
   "urlWheels": [
     {
@@ -100,24 +100,18 @@
   ],
   "localSources": [
     { "name": "brasidatacenter", "env": "BRASIDATACENTER_SRC", "folders": ["brasidatacenter"] },
-    { "name": "ontobdc", "env": "ONTOBDC_SRC", "folders": ["ontobdc", "ontobdc-wip"] },
-    { "name": "infobim", "env": "INFOBIM_SRC", "folders": ["infobim", "infobim-wip"] }
+    { "name": "ontobdc", "env": "ONTOBDC_SRC", "folders": ["ontobdc", "ontobdc-wip"] }
   ],
   "localWheels": [
     {
-      "file": "python/vendor/brasidatacenter-0.16.1-py3-none-any.whl",
-      "pypi": "brasidatacenter==0.16.1",
+      "file": "python/vendor/brasidatacenter-0.24.2-py3-none-any.whl",
+      "pypi": "brasidatacenter==0.24.2",
       "note": "Built from local brasidatacenter source."
     },
     {
-      "file": "python/vendor/ontobdc-0.27.1-py3-none-any.whl",
-      "pypi": "ontobdc==0.27.1",
+      "file": "python/vendor/ontobdc-0.32.1-py3-none-any.whl",
+      "pypi": "ontobdc==0.32.1",
       "note": "Built from local ontobdc source."
-    },
-    {
-      "file": "python/vendor/infobim-0.18.0-py3-none-any.whl",
-      "pypi": "infobim==0.18.0",
-      "note": "Built from local infobim source."
     }
   ]
 }

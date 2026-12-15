@@ -1,5 +1,6 @@
 import { ContainerFileRepository } from '@/ontobdc/shared/adapter/container-file-repository';
 import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
+import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import type { CapabilityContext, CapabilityMetadata } from '@/ontobdc/shared/domain/model/capability';
 
 /**
@@ -19,7 +20,13 @@ export class FileMetadataExtractedCapability {
     const container = ContainerRepository.getInstance().get();
     if (!container?.folder) throw new Error('No container is open.');
 
-    const file = await ContainerFileRepository.of(container.folder).file(item);
+    const files = ContainerFileRepository.of(container.folder);
+    // A link of an entity, or an entry of the explorer, can name a file that was moved or renamed since: the person is told which one.
+    if (!(await files.exists(item))) {
+      eventBus.publish('presentation.explorer.file.missing', 'file_metadata_extracted', { item });
+      throw new Error(`The file ${item} is not in the folder of the container.`);
+    }
+    const file = await files.file(item);
     const metadata = {
       path: item,
       name: file.name,

@@ -49,6 +49,7 @@ export function initSidebar(factories: Record<string, PanelFactory>): () => void
       }
       if (header) title.dataset.i18n = header;
       applyTranslations(title.parentElement ?? title);
+      eventBus.publish('presentation.sidebar.view.activated', 'sidebar', { view });
     };
     bar?.addEventListener('click', (event) => {
       const button = (event.target as Element).closest<HTMLButtonElement>('.activity[data-view]');

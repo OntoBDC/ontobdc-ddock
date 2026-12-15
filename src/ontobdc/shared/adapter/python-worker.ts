@@ -24,6 +24,43 @@ async function readFileList(file: string): Promise<string[]> {
   return files;
 }
 
+/** Where the Python code of the addons is written in the runtime: a folder for each addon, named as the addon is. */
+const ADDONS_DIRECTORY = '/addons';
+
+/**
+ * Writes the Python code of the addons (`python/addons.json` lists their files) in the runtime and tells OntoBDC where it is,
+ * through the environment variable it reads the addons from, so that a command that runs a capability of an addon finds it.
+ */
+async function installAddons(python: PyodideAPI): Promise<void> {
+  const response = await fetch(`${pythonBase}addons.json`, { cache: 'no-store' });
+  if (!response.ok) throw new Error(`Unable to load addons.json: HTTP ${response.status}`);
+  const addons: unknown = await response.json();
+  if (typeof addons !== 'object' || addons === null || Array.isArray(addons)) throw new Error('addons.json must map each addon to the list of its Python files.');
+  const folders: string[] = [];
+  const reads: Array<Promise<void>> = [];
+  for (const [name, files] of Object.entries(addons)) {
+    if (!Array.isArray(files) || !files.every((file) => typeof file === 'string')) throw new Error(`addons.json: the files of ${name} must be a list of strings.`);
+    // The files of an addon are many and small: they are asked for together, not one after the other.
+    for (const file of files as string[]) {
+      reads.push(fetch(`${pythonBase}addons/${name}/${file}`, { cache: 'no-store' }).then(async (source) => {
+        if (!source.ok) throw new Error(`Unable to load the file ${file} of the addon ${name}: HTTP ${source.status}`);
+        const path = `${ADDONS_DIRECTORY}/${name}/ontobdc/${file}`;
+        python.FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
+        python.FS.writeFile(path, new Uint8Array(await source.arrayBuffer()));
+      }));
+    }
+    folders.push(`${ADDONS_DIRECTORY}/${name}`);
+  }
+  await Promise.all(reads);
+  if (folders.length === 0) return;
+  python.globals.set('ADDON_FOLDERS', folders.join(':'));
+  try {
+    await python.runPythonAsync("import os\nos.environ['ONTOBDC_ADDON_PATH'] = ADDON_FOLDERS");
+  } finally {
+    python.globals.delete('ADDON_FOLDERS');
+  }
+}
+
 /** Load only the vendored runtime and packages, without blocking the UI thread. */
 async function startPython(): Promise<PyodideAPI> {
   const progress = (stage: PythonLoadStage): void => self.postMessage({ type: 'progress', stage } satisfies PythonWorkerResponse);
@@ -44,6 +81,8 @@ async function startPython(): Promise<PyodideAPI> {
     wheels.destroy();
   }
 
+  await installAddons(python);
+
   const ontobdcVersion: unknown = await python.runPythonAsync('from importlib.metadata import version\nversion("ontobdc")');
   if (typeof ontobdcVersion !== 'string' || !ontobdcVersion.trim()) {
     throw new Error('The installed OntoBDC package has no version metadata.');
@@ -62,10 +101,7 @@ exit_code = 0
 try:
     os.chdir(CWD)
     sys.argv = list(ARGV)
-    if sys.argv[0] == 'infobim':
-        from infobim.cli import main
-    else:
-        from ontobdc.cli import main
+    from ontobdc.cli import main
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
         try:
             main()
@@ -82,8 +118,8 @@ json.dumps({"code": exit_code, "stdout": output.getvalue(), "stderr": errors.get
  * where nothing is kept, so that the first command of the person does not pay for loading them.
  */
 const WARMUP_COMMANDS: string[][] = [
-  ['infobim', 'project', '--list', '--json'],
-  ['infobim', 'annotate', '--list', '--json'],
+  ['ontobdc', 'container', '--list', '--json'],
+  ['ontobdc', 'annotate', '--list', '--json'],
 ];
 const WARMUP_DIRECTORY = '/tmp/warmup';
 

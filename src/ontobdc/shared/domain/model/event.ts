@@ -49,6 +49,8 @@ type ExplorerEvents = {
   'presentation.explorer.file.action.requested': { item: string; action: string };
   /** A file was activated and no capability can open it; `extension` is the one of the file, in lower case, and empty when it has none. */
   'presentation.explorer.file.unsupported': { item: string; extension: string };
+  /** A file was activated and it is not in the folder of the container: a link, or an entry of the explorer, names a path that is no longer there; `item` is the path. */
+  'presentation.explorer.file.missing': { item: string };
   /** The person asked to read a file of the container again, such as one that was changed by a command; item is its path. The tabs that show it draw it again. */
   'presentation.explorer.file.reload.requested': { item: string };
   /** An entry of the menu of an item of any group was chosen. */
@@ -237,6 +239,8 @@ type CoreEvents = {
 
   /** A tab was removed by Dockview, through the UI or its panel removal API. */
   'presentation.main.panel.closed': PanelClosedPayload;
+  /** A view of the left pane became the one shown, by the button of the activity bar; `view` is its id. */
+  'presentation.sidebar.view.activated': { view: string };
   /** The active tab of a container changed; `id` is null when no tab is left, `kind` says what the tab shows and `entityId` is the global id of the entity of an entity tab and `path` the path in the container of the file of a file tab. */
   'presentation.main.panel.activated': { container: string; id: string | null; kind: 'entity' | 'entity-new' | 'table' | 'tag' | 'file' | 'other'; entityId?: string; path?: string };
   /** The tab with this id is reading what it shows: a panel says so with `data-state="loading"` on its element. */

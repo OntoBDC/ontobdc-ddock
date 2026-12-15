@@ -96,9 +96,9 @@ export function planPull(seen: FolderListing, found: FolderListing): PullPlan {
 }
 
 const READ_ONLY_FLAGS = new Set<string>(['--help', '--inspect', '--list', '--tree', '--version', '-h', '-v']);
-/** The programs of the CLI, and the component of each that holds the container (`ontobdc container`, `infobim project`). */
-const PROGRAMS = new Set<string>(['ontobdc', 'infobim']);
-const CONTAINER_COMPONENTS = new Set<string>(['container', 'project']);
+/** The CLI program, and the component that holds the container (`ontobdc container`). */
+const PROGRAMS = new Set<string>(['ontobdc']);
+const CONTAINER_COMPONENTS = new Set<string>(['container']);
 const MUTATING_FLAGS = new Set<string>(['--attach', '--create', '--dataset', '--delete', '--reconcile', '--refresh', '--update']);
 
 /**

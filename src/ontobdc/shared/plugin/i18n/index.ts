@@ -1,4 +1,5 @@
 import { en, type MessageKey as CoreMessageKey, type Messages } from './locale/en';
+import { Config } from '@/ontobdc/shared/adapter/config';
 import { containerKindForms } from '@/ontobdc/shared/adapter/container-kind';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 
@@ -73,6 +74,21 @@ function detectLocale(): Locale {
   return DEFAULT_LOCALE;
 }
 
+/**
+ * What the page says of the application, from the config of its system: the title is `override.title`, then the `override.subtitle` of the
+ * language, and the description is the `override.metadata.description` of the language.
+ */
+function applyHead(locale: Locale): void {
+  document.title = `${Config.text('override.title')} — ${Config.localized('override.subtitle', locale)}`;
+  let description = document.head.querySelector<HTMLMetaElement>('meta[name="description"]');
+  if (description === null) {
+    description = document.createElement('meta');
+    description.name = 'description';
+    document.head.append(description);
+  }
+  description.content = Config.localized('override.metadata.description', locale);
+}
+
 let current: Locale = detectLocale();
 document.documentElement.lang = current;
 
@@ -85,7 +101,7 @@ export function setLocale(locale: Locale): void {
   if (locale === current) return;
   current = locale;
   document.documentElement.lang = locale;
-  document.title = translate('app.title');
+  applyHead(current);
   try { localStorage.setItem(STORAGE_KEY, locale); } catch { /* storage unavailable */ }
   eventBus.publish('presentation.main.locale.changed', 'i18n', { locale });
 }
@@ -142,4 +158,4 @@ export function applyTranslations(root: ParentNode = document): void {
   }
 }
 
-document.title = translate('app.title');
+applyHead(current);

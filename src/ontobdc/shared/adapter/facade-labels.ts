@@ -44,6 +44,8 @@ export type Facade = {
   commentable?: boolean;
   /** An instance of the entity can be created; a facade that does not say so forbids it. */
   creatable?: boolean;
+  /** The identifier of the field whose value decides which of the other fields an entity has (`applies_to`); null when the facade declares none. */
+  discriminator?: string | null;
   fields: FacadeField[];
 };
 

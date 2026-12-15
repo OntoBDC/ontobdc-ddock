@@ -53,14 +53,17 @@ export class ListenerLoader {
   async load(): Promise<() => void> {
     const listeners: ListenerClass[] = [];
 
-    for (const filePath of Object.keys(this.imports).sort()) {
-      let listenerModule: ListenerModule;
-      try {
-        listenerModule = await this.imports[filePath]();
-      } catch (error) {
-        reportException(`Listener file ${filePath} could not be loaded.`, error);
+    // Every file is requested at once, so the load takes one round trip instead of one per file; they are still registered in path order.
+    const filePaths = Object.keys(this.imports).sort();
+    const loaded = await Promise.allSettled(filePaths.map((filePath) => this.imports[filePath]()));
+
+    for (const [index, filePath] of filePaths.entries()) {
+      const result = loaded[index];
+      if (result.status === 'rejected') {
+        reportException(`Listener file ${filePath} could not be loaded.`, result.reason);
         continue;
       }
+      const listenerModule = result.value;
 
       for (const exported of Object.values(listenerModule)) {
         if (!isRegistrable(exported)) continue;

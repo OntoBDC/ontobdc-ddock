@@ -7,6 +7,9 @@ import { activeEntityId } from '@/ontobdc/shared/adapter/active-panel';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { ATTACH_ICON, CAMERA_ICON, LOCATION_ICON } from '@/ontobdc/shared/adapter/menu-icons';
 import { createMoreMenu } from '@/ontobdc/shared/adapter/more-menu';
+import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
+import { Runtime } from '@/ontobdc/shared/adapter/runtime';
+import { Session } from '@/ontobdc/shared/adapter/session';
 import { onLocaleChange, translate } from '@/ontobdc/shared/plugin/i18n';
 
 const SOURCE = 'message-box';
@@ -23,6 +26,8 @@ const MAX_ROWS = 5;
  * sent: files, or a photo taken with the camera, for the entity whose tab is open, which are off while no entity tab is, and the
  * coordinates of where the person is, which are written into the box.
  * While the assistant is working on a message the button is off and nothing is sent, but the box can still be written in.
+ * When the commands run at the server (`override.runtime` is `server`) the server is the one that understands the messages, and it does
+ * so in a project: the whole box is off, and says so, until the person logs in and opens a project; logging out turns it off again.
  */
 export function createMessageBox(): { element: HTMLElement; dispose: () => void } {
   const box = document.createElement('div');
@@ -52,8 +57,27 @@ export function createMessageBox(): { element: HTMLElement; dispose: () => void 
   options.hidden = true;
   box.append(options, input, actions);
 
+  // At the server a message is understood by the server, in a project, and only for a person who logged in: until then the box is off,
+  // and says why. The repository hears the container events first, so it is up to date when the box asks it.
+  const repository = ContainerRepository.getInstance();
+  const lockedBy = (): 'message.login.required' | 'message.project.required' | null => {
+    if (!Runtime.isServer()) return null;
+    if (!Session.getInstance().isLoggedIn()) return 'message.login.required';
+    return repository.get() === null ? 'message.project.required' : null;
+  };
+  const isLocked = (): boolean => lockedBy() !== null;
+  let working = false;
+  const refresh = (): void => {
+    const locked = isLocked();
+    input.disabled = locked;
+    attach.disabled = locked;
+    send.disabled = locked || working;
+    box.setAttribute('aria-busy', String(working));
+    if (locked) closeOptions();
+    label();
+  };
   const label = (): void => {
-    input.placeholder = translate('message.placeholder');
+    input.placeholder = translate(lockedBy() ?? 'message.placeholder');
     input.setAttribute('aria-label', input.placeholder);
     send.title = translate('message.send');
     send.setAttribute('aria-label', send.title);
@@ -66,7 +90,7 @@ export function createMessageBox(): { element: HTMLElement; dispose: () => void 
   };
   const run = (): void => {
     const text = input.value.trim();
-    if (!text || send.disabled) return;
+    if (!text || send.disabled || isLocked()) return;
     eventBus.publish('presentation.assistant.message.sent', SOURCE, { text });
     input.value = '';
     closeOptions();
@@ -184,11 +208,19 @@ export function createMessageBox(): { element: HTMLElement; dispose: () => void 
     run();
   });
   const stopLocale = onLocaleChange(label);
-  label();
-  const stopWork = watchAssistantWork((working) => {
-    send.disabled = working;
-    box.setAttribute('aria-busy', String(working));
+  const stopSession = [
+    eventBus.subscribe('presentation.user.login.succeeded', refresh),
+    eventBus.subscribe('presentation.user.logout.succeeded', refresh),
+    eventBus.subscribe('presentation.container.local.opened', refresh),
+    eventBus.subscribe('presentation.container.remote.opened', refresh),
+    eventBus.subscribe('presentation.container.state.reported', refresh),
+    eventBus.subscribe('presentation.container.updated', refresh),
+  ];
+  const stopWork = watchAssistantWork((isWorking) => {
+    working = isWorking;
+    refresh();
   });
+  refresh();
   // A line the person is to finish: it goes into the box, with the first value to say selected.
   const stopFill = eventBus.subscribe('presentation.assistant.input.fill.requested', ({ payload }) => {
     if (!payload) return;
@@ -199,5 +231,5 @@ export function createMessageBox(): { element: HTMLElement; dispose: () => void 
     const value = /\{[A-Za-z_]+\}/.exec(payload.text);
     if (value) input.setSelectionRange(value.index, value.index + value[0].length);
   });
-  return { element: box, dispose: () => { stopLocale(); stopWork(); stopFill(); menu.close(); box.remove(); } };
+  return { element: box, dispose: () => { stopLocale(); stopWork(); stopSession.forEach((stop) => stop()); stopFill(); menu.close(); box.remove(); } };
 }

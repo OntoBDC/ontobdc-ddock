@@ -77,12 +77,34 @@ export async function startEditing(id: string): Promise<void> {
     editors.set(name, { editor, initial, term, required: term.dataset.required === 'true' });
   }
 
+  // A field that belongs to some values of the discriminator field only is shown while the value chosen is one of them, and then it is
+  // edited and checked like any other; otherwise it is hidden and takes no part: the entity keeps no value for it.
+  const discriminator = panel.dataset.discriminator;
+  const belongs = (name: string): boolean => {
+    const types = JSON.parse(editors.get(name)?.term.dataset.appliesTo ?? '[]') as string[];
+    if (types.length === 0) return true;
+    if (!discriminator) throw new Error(`The field ${name} applies to some values only, and the tab of ${id} names no discriminator field.`);
+    const chosen = editors.get(discriminator)?.editor.value().trim();
+    if (chosen === undefined) throw new Error(`The discriminator field ${discriminator} is not among the fields being edited in the tab of ${id}.`);
+    return types.includes(chosen);
+  };
+  const shownBefore = new Map(terms.map((term) => [term, { term: term.hidden, detail: (term.nextElementSibling as HTMLElement | null)?.hidden ?? false }]));
+  const applyTypes = (): void => {
+    for (const [name, { term }] of editors) {
+      const detail = term.nextElementSibling as HTMLElement | null;
+      const hide = !belongs(name);
+      term.hidden = hide;
+      if (detail) detail.hidden = hide;
+    }
+  };
   const changes = (): Record<string, string> => Object.fromEntries(
-    [...editors].filter(([, { editor, initial }]) => editor.value() !== initial).map(([name, { editor }]) => [name, editor.value()]),
+    [...editors].filter(([name, { editor, initial }]) => belongs(name) && editor.value() !== initial).map(([name, { editor }]) => [name, editor.value()]),
   );
-  const valid = (): boolean => [...editors.values()].every(({ editor, required }) => editor.isValid() && (!required || editor.value().trim() !== ''));
+  const valid = (): boolean => [...editors].every(([name, { editor, required }]) => !belongs(name) || (editor.isValid() && (!required || editor.value().trim() !== '')));
   const refresh = (): void => {
-    for (const { editor, required } of editors.values()) {
+    applyTypes();
+    for (const [name, { editor, required }] of editors) {
+      if (!belongs(name)) continue;
       const ok = editor.isValid() && (!required || editor.value().trim() !== '');
       editor.element.toggleAttribute('aria-invalid', !ok);
     }
@@ -123,6 +145,12 @@ export async function startEditing(id: string): Promise<void> {
     // What was shown before is not what the entity is now when an editor says someone else changed it.
     const stale = [...editors.values()].some(({ editor }) => editor.stale?.() === true);
     for (const [detail, nodes] of original) detail.replaceChildren(...nodes);
+    // The fields that were hidden or shown for the value chosen go back to how the tab drew them.
+    for (const [term, was] of shownBefore) {
+      term.hidden = was.term;
+      const detail = term.nextElementSibling as HTMLElement | null;
+      if (detail) detail.hidden = was.detail;
+    }
     finish();
     if (stale) eventBus.publish('presentation.entity.refresh.requested', SOURCE, { id });
   };

@@ -110,7 +110,7 @@ export class StorageRoot {
    * Asks Python to put the container in the root: `ontobdc container --attach` when the person
    * picked the folder of a container that already is on disk, `--create` when there is none yet.
    * The folder the container is in is recorded for the states that follow: the name of the folder is the
-   * one the command says it made (`infobim project --create` makes the folder from a slug of the title), not the one typed.
+   * one the command says it made (`ontobdc container --create` makes the folder from a slug of the title), not the one typed.
    */
   async createContainer(name: string): Promise<void> {
     const mount = await this.mount(true);

@@ -16,11 +16,23 @@ server:
   containers: https://api.brasidata.com/cmd/ontobdc/container
 
 # What a system overrides of the core: its `override` of `system.obdc` is copied here whole by `ontobdc ddock --update`, in place of this
-# one, so a system that has an `override` has to say its `runtime` in it.
+# one, so a system that has an `override` has to say its `runtime`, its `title`, its `subtitle` and its `metadata.description` in it.
 override:
   # Where the commands run. `browser`: in the Python of the browser, and in the projects of a server when the person logs in. `server`: the
   # browser has no Python, and every command is asked of the server (`server.url`) in a project of it.
   runtime: browser
+  # What the application is called, in the title of the page: `override.title`, and its `override.subtitle` by language. The
+  # `override.metadata.description` is the description of the page, by language. A system that has an `override` has to say them.
+  title: OntoBDC
+  subtitle:
+    en: Custom OpenBIM workflows.
+    pt-BR: Fluxos de trabalho OpenBIM personalizados.
+    es-ES: Flujos de trabajo OpenBIM personalizados.
+  metadata:
+    description:
+      en: Custom OpenBIM workflows.
+      pt-BR: Fluxos de trabalho OpenBIM personalizados.
+      es-ES: Flujos de trabajo OpenBIM personalizados.
 
 # The assistant.
 assistant:
