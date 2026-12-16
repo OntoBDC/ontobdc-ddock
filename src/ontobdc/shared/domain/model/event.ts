@@ -63,6 +63,11 @@ type ExplorerEvents = {
   'presentation.explorer.tag.open.requested': { tag: string };
   /** The person asked to rename a file of the container; item is its path in the container. */
   'presentation.explorer.file.rename.requested': { item: string };
+  /**
+   * The person asked to move a file or directory of the container into a directory of it; item is its path and target the path of
+   * the directory it goes into ("." is the root of the container). Without a target, the person is asked which directory.
+   */
+  'presentation.explorer.file.move.requested': { item: string; target?: string };
   /** The person asked to delete a file of the container; item is its path in the container. Nothing is deleted before they confirm. */
   'presentation.explorer.file.delete.requested': { item: string };
   /** A file could not be renamed or deleted; it stays as it was. */
@@ -70,6 +75,7 @@ type ExplorerEvents = {
   'presentation.explorer.file.relate.requested': { item: string };
   'presentation.explorer.file.relate.failed': { item: string; message: string };
   'presentation.explorer.file.rename.failed': { item: string; message: string };
+  'presentation.explorer.file.move.failed': { item: string; message: string };
   'presentation.explorer.file.delete.failed': { item: string; message: string };
   /** Say this text in the Home tab, once a project is open and the tab has nothing else to show. */
   'presentation.home.message.requested': { text: string };

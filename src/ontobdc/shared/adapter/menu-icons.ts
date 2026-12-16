@@ -21,6 +21,7 @@ export const CAMERA_ICON = outline('<path d="M2 5.5h2.5l1-1.5h5l1 1.5H14v7H2z"/>
 export const ATTACH_ICON = outline('<path transform="scale(.667)" stroke-width="1.8" d="M21.44 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/>');
 
 /** A pen: rename. */
+export const MOVE_ICON = outline('<path d="M2 4.5h4l1.5 1.5H14v6.5H2z"/><path d="M6 9.5h5M9.5 8l1.5 1.5L9.5 11"/>');
 export const RENAME_ICON = outline('<path d="M10.5 2.5l3 3-7.5 7.5H3v-3z"/><path d="M9 4l3 3"/>');
 
 /** A bin: delete. */

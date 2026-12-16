@@ -295,6 +295,12 @@ export function presentCommandResult(commandLine: string, value: Record_, failed
   return card;
 }
 
+/** The heading of the answer of a command, in the language of the screen: the one its presentation has, else the title it answered. */
+export function resultHeadingOf(commandLine: string, value: Record_): string {
+  const presenter = presenterOf(commandLine);
+  return presenter !== undefined && isRecord(value.content) ? translate(presenter.heading) : text(value.title);
+}
+
 /**
  * The card of an entity a command of the assistant created, as the card of a listing: the fields its facade gives the role of a
  * title head it and the ones it gives the role of a summary are its lines, label above value, in the order the entity has them. An

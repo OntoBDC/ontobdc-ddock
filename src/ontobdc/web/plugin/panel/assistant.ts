@@ -5,7 +5,8 @@ import { renderPlainMessage } from '@/ontobdc/web/adapter/terminal-message';
 import { createsEntity, MESSAGE_COMMAND_SOURCE } from '@/ontobdc/shared/adapter/message-command';
 import { isMobile } from '@/ontobdc/shared/adapter/viewport';
 import { pythonStageKey, watchPython } from '@/ontobdc/shared/adapter/python-state';
-import { descriptionOf, keepDescription } from '@/ontobdc/shared/adapter/description-store';
+import { keepResult, resultOf } from '@/ontobdc/shared/adapter/result-store';
+import { resultTitle } from '@/ontobdc/web/plugin/panel/result';
 import { keepListing, listingOf } from '@/ontobdc/shared/adapter/listing-store';
 import { watchAssistantWork } from '@/ontobdc/shared/adapter/assistant-work';
 import { renderOptions } from '@/ontobdc/shared/adapter/message-options';
@@ -216,13 +217,14 @@ export default function makeAssistant(): Mountable {
   const sayResult = (result: CommandExecutionResult, commandLine: string): void => {
     const stdout = result.stdout;
     const listing = result.success ? listingOf(stdout) : null;
-    const description = result.success ? descriptionOf(commandLine, stdout) : null;
-    if (description) {
-      // The description of a term is read in a tab of the main frame, as a listing is; the conversation says where it is.
-      const id = `description:${crypto.randomUUID()}`;
-      keepDescription(id, description);
-      eventBus.publish('presentation.main.panel.open.requested', 'assistant', { container: 'surface', id, component: 'description', title: translate('describe.tab', { term: description.term }) });
-      say(translate('describe.opened', { term: description.term }), false);
+    const tabResult = result.success ? resultOf(commandLine, stdout) : null;
+    if (tabResult) {
+      // A description of a term, and any answer that is large, is read in a tab of the main frame, as a listing is; the conversation says where it is.
+      const id = `result:${crypto.randomUUID()}`;
+      const title = resultTitle(tabResult);
+      keepResult(id, tabResult);
+      eventBus.publish('presentation.main.panel.open.requested', 'assistant', { container: 'surface', id, component: 'result', title });
+      say(translate('result.opened', { title }), false);
     } else if (listing) {
       // A listing is read in a tab of the main frame, where it has the room; the conversation says where it is.
       const id = `listing:${crypto.randomUUID()}`;

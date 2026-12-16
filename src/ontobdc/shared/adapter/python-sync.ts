@@ -98,7 +98,7 @@ export function planPull(seen: FolderListing, found: FolderListing): PullPlan {
 const READ_ONLY_FLAGS = new Set<string>(['--help', '--inspect', '--list', '--tree', '--version', '-h', '-v']);
 /** The component that holds the container (`ontobdc container`). */
 const CONTAINER_COMPONENTS = new Set<string>(['container']);
-const MUTATING_FLAGS = new Set<string>(['--attach', '--create', '--dataset', '--delete', '--reconcile', '--refresh', '--update']);
+const MUTATING_FLAGS = new Set<string>(['--attach', '--create', '--dataset', '--delete', '--move', '--reconcile', '--refresh', '--update']);
 
 /**
  * Read-only commands do not need a filesystem diff or write-back after they run. A command that
@@ -131,7 +131,10 @@ export function commandNeedsContainer(argv: string[]): boolean {
     (component === undefined ? argv[1]?.startsWith('-') === true : argv[1] === component) && flags.some((flag) => argv.includes(flag)));
 }
 
-/** A command that asks to look at the folder again, of whatever program the runtime runs: whatever changed on disk must be in the copy it works on. */
+/**
+ * A command that asks to look at the folder again, or moves what is in it, of whatever program the runtime runs: whatever changed on disk, and
+ * every file it moves, must be in the copy it works on, which does not hold the files it did not read.
+ */
 export function commandForcesPull(argv: string[]): boolean {
-  return argv.includes('--refresh');
+  return argv.includes('--refresh') || argv.includes('--move');
 }

@@ -7,7 +7,7 @@ import { ContainerRepository } from '@/ontobdc/shared/adapter/container-reposito
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { tagNodesOf } from '@/ontobdc/shared/adapter/entity-tags';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
-import { DELETE_ICON, NEW_FOLDER_ICON, NEW_ICON, OPEN_ICON, REFRESH_ICON, RELATE_ICON, RENAME_ICON, UPLOAD_ICON } from '@/ontobdc/shared/adapter/menu-icons';
+import { DELETE_ICON, MOVE_ICON, NEW_FOLDER_ICON, NEW_ICON, OPEN_ICON, REFRESH_ICON, RELATE_ICON, RENAME_ICON, UPLOAD_ICON } from '@/ontobdc/shared/adapter/menu-icons';
 import { createViewToggle } from '@/ontobdc/shared/adapter/view-toggle';
 import { alternativeFiles } from '@/ontobdc/shared/adapter/alternative-files';
 import { createThumbnails, extensionLabel, isImageFile } from '@/ontobdc/shared/adapter/file-thumbnails';
@@ -36,6 +36,7 @@ const ITEM_MENU: Record<ExplorerGroupId, ActionMenuTable> = {
     { id: 'reload', label: 'explorer.menu.reload', icon: REFRESH_ICON, event: 'presentation.explorer.file.reload.requested' },
     { id: 'relate', label: 'explorer.menu.relate', icon: RELATE_ICON, event: 'presentation.explorer.file.relate.requested' },
     { id: 'rename', label: 'explorer.menu.rename', icon: RENAME_ICON, shortcut: 'explorer.menu.shortcut.rename', event: 'presentation.explorer.file.rename.requested' },
+    { id: 'move', label: 'explorer.menu.move', icon: MOVE_ICON, event: 'presentation.explorer.file.move.requested' },
     { id: 'delete', label: 'explorer.menu.delete', icon: DELETE_ICON, shortcut: 'explorer.menu.shortcut.delete', event: 'presentation.explorer.file.delete.requested' },
   ],
   // An entity under a tag opens as it does in the database: in a tab of its own.
@@ -70,6 +71,7 @@ const DIRECTORY_MENU: ActionMenuTable = [
   { id: 'new-folder', label: 'explorer.menu.newFolder', icon: NEW_FOLDER_ICON, event: 'presentation.explorer.folder.create.requested' },
   { id: 'upload', label: 'explorer.menu.upload', icon: UPLOAD_ICON, event: 'presentation.explorer.file.upload.requested' },
   { id: 'rename', label: 'explorer.menu.rename', icon: RENAME_ICON, shortcut: 'explorer.menu.shortcut.rename', event: 'presentation.explorer.file.rename.requested' },
+  { id: 'move', label: 'explorer.menu.move', icon: MOVE_ICON, event: 'presentation.explorer.file.move.requested' },
   { id: 'delete', label: 'explorer.menu.delete', icon: DELETE_ICON, shortcut: 'explorer.menu.shortcut.delete', event: 'presentation.explorer.file.delete.requested' },
 ];
 
@@ -194,6 +196,46 @@ export default function makeExplorer(): Mountable {
     selectedRow = row;
   };
 
+  /** The path of what is being dragged, while it is. */
+  let dragged: string | null = null;
+  const parentOf = (path: string): string => path.split('/').slice(0, -1).join('/');
+  /** Whether what is dragged can go into the directory (the root of the container is ""): not where it already is, not into itself or what it holds. */
+  const canDropInto = (directory: string): boolean =>
+    dragged !== null && parentOf(dragged) !== directory && dragged !== directory && !directory.startsWith(`${dragged}/`);
+  /** The directory a drop at the element goes into: the directory itself, the one that holds a file, or the root. */
+  const dropDirectoryAt = (element: EventTarget | null): string => {
+    const node = element instanceof Element ? element.closest<HTMLElement>('li.tree-node') : null;
+    if (!node?.dataset.path) return '';
+    return node.classList.contains('dir') ? node.dataset.path : parentOf(node.dataset.path);
+  };
+  /** What shows where the drop goes: the row of the directory, or the whole body of the group for the root. */
+  const dropMarkAt = (body: HTMLElement, element: EventTarget | null): Element => {
+    const node = element instanceof Element ? element.closest<HTMLElement>('li.tree-node') : null;
+    const directory = dropDirectoryAt(element);
+    if (!node || directory === '') return body;
+    const directoryNode = node.classList.contains('dir') ? node : node.parentElement?.closest<HTMLElement>('li.tree-node.dir');
+    return directoryNode?.querySelector(':scope > .tree-row') ?? body;
+  };
+  const clearDropTarget = (): void => {
+    root.querySelectorAll('.drop-target').forEach((marked) => marked.classList.remove('drop-target'));
+  };
+  /** Marks where a drop at the element goes, and answers it, when it can; else nothing is marked and the drop is not allowed there. */
+  const dragOver = (event: DragEvent, directory: string, mark: Element | null): void => {
+    if (!canDropInto(directory)) return;
+    event.preventDefault();
+    if (event.dataTransfer) event.dataTransfer.dropEffect = 'move';
+    clearDropTarget();
+    mark?.classList.add('drop-target');
+  };
+  const dropInto = (event: DragEvent, directory: string): void => {
+    if (!canDropInto(directory) || dragged === null) return;
+    event.preventDefault();
+    const item = dragged;
+    dragged = null;
+    clearDropTarget();
+    eventBus.publish('presentation.explorer.file.move.requested', SOURCE, { item, target: directory === '' ? '.' : directory });
+  };
+
   const renderNodes = (
     nodes: ExplorerNode[],
     group: ExplorerGroupId,
@@ -220,6 +262,19 @@ export default function makeExplorer(): Mountable {
       const row = document.createElement('div');
       row.className = 'tree-row';
       row.style.setProperty('--depth', String(depth));
+      // A file or directory of the files is dragged into a directory to move it there.
+      if (group === 'files') {
+        row.draggable = true;
+        row.addEventListener('dragstart', (event) => {
+          dragged = path;
+          event.dataTransfer?.setData('text/plain', path);
+          if (event.dataTransfer) event.dataTransfer.effectAllowed = 'move';
+        });
+        row.addEventListener('dragend', () => {
+          dragged = null;
+          clearDropTarget();
+        });
+      }
 
       const button = document.createElement('button');
       button.type = 'button';
@@ -368,6 +423,18 @@ export default function makeExplorer(): Mountable {
 
     const body = document.createElement('div');
     body.className = 'tree-group-body';
+    // What is dragged in the files goes into the directory it is dropped on, the one that holds the file it is dropped on, or the root.
+    if (group.id === 'files') {
+      body.addEventListener('dragover', (event) => dragOver(event, dropDirectoryAt(event.target), dropMarkAt(body, event.target)));
+      body.addEventListener('dragleave', (event) => {
+        if (!(event.relatedTarget instanceof Node) || !body.contains(event.relatedTarget)) clearDropTarget();
+      });
+      body.addEventListener('drop', (event) => dropInto(event, dropDirectoryAt(event.target)));
+      // The title of the group is the root of the container.
+      summary.addEventListener('dragover', (event) => dragOver(event, '', summary));
+      summary.addEventListener('dragleave', clearDropTarget);
+      summary.addEventListener('drop', (event) => dropInto(event, ''));
+    }
     section.appendChild(body);
     root.appendChild(section);
     groupBodies.set(group.id, body);
