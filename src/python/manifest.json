@@ -104,13 +104,13 @@
   ],
   "localWheels": [
     {
-      "file": "python/vendor/brasidatacenter-0.24.2-py3-none-any.whl",
-      "pypi": "brasidatacenter==0.24.2",
+      "file": "python/vendor/brasidatacenter-0.24.3-py3-none-any.whl",
+      "pypi": "brasidatacenter==0.24.3",
       "note": "Built from local brasidatacenter source."
     },
     {
-      "file": "python/vendor/ontobdc-0.32.1-py3-none-any.whl",
-      "pypi": "ontobdc==0.32.1",
+      "file": "python/vendor/ontobdc-0.32.2-py3-none-any.whl",
+      "pypi": "ontobdc==0.32.2",
       "note": "Built from local ontobdc source."
     }
   ]
