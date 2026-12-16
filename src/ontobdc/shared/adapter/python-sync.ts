@@ -96,8 +96,7 @@ export function planPull(seen: FolderListing, found: FolderListing): PullPlan {
 }
 
 const READ_ONLY_FLAGS = new Set<string>(['--help', '--inspect', '--list', '--tree', '--version', '-h', '-v']);
-/** The CLI program, and the component that holds the container (`ontobdc container`). */
-const PROGRAMS = new Set<string>(['ontobdc']);
+/** The component that holds the container (`ontobdc container`). */
 const CONTAINER_COMPONENTS = new Set<string>(['container']);
 const MUTATING_FLAGS = new Set<string>(['--attach', '--create', '--dataset', '--delete', '--reconcile', '--refresh', '--update']);
 
@@ -106,7 +105,6 @@ const MUTATING_FLAGS = new Set<string>(['--attach', '--create', '--dataset', '--
  * names an entity is one of them unless it says it writes: `--dataset` makes the dataset of the entity.
  */
 export function commandWritesToMount(argv: string[]): boolean {
-  if (!PROGRAMS.has(argv[0])) return true;
   if (argv.some((argument) => MUTATING_FLAGS.has(argument))) return true;
   if (CONTAINER_COMPONENTS.has(argv[1]) && argv.includes('--entity')) return false;
   return !argv.some((argument) => READ_ONLY_FLAGS.has(argument));
@@ -128,12 +126,12 @@ const WITHOUT_CONTAINER: Array<{ component?: string; flags: string[] }> = [
  */
 export function commandNeedsContainer(argv: string[]): boolean {
   // What the ontologies say of a term (`context --entity <term> --describe`) is not in a container, though it names an entity.
-  if (!PROGRAMS.has(argv[0]) || (argv.includes('--entity') && !(argv[1] === 'context' && argv.includes('--describe')))) return true;
+  if (argv.includes('--entity') && !(argv[1] === 'context' && argv.includes('--describe'))) return true;
   return !WITHOUT_CONTAINER.some(({ component, flags }) =>
     (component === undefined ? argv[1]?.startsWith('-') === true : argv[1] === component) && flags.some((flag) => argv.includes(flag)));
 }
 
-/** A command that asks to look at the folder again: whatever changed on disk must be in the copy it works on. */
+/** A command that asks to look at the folder again, of whatever program the runtime runs: whatever changed on disk must be in the copy it works on. */
 export function commandForcesPull(argv: string[]): boolean {
-  return PROGRAMS.has(argv[0]) && argv.includes('--refresh');
+  return argv.includes('--refresh');
 }

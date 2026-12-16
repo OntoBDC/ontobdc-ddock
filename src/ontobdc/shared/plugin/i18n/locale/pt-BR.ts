@@ -375,6 +375,10 @@ export const ptBR: Messages = {
   'terminal.invalid': "Comando rejeitado: {reason}",
 
   'queue.tab': 'Fila',
+  'describe.opened': 'A descrição de {term} está aberta no quadro principal.',
+  'listing.tab.loading': 'Listagem',
+  'listing.tab': 'Listar: {kind}',
+  'describe.tab': 'Descrever: {term}',
   'listing.opened': 'A listagem está aberta no quadro principal: {count} encontrado(s).',
   'listing.failed': 'Não foi possível mostrar a listagem: {message}',
   'queue.empty': 'Nenhum comando.',

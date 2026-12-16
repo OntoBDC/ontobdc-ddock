@@ -101,7 +101,15 @@ exit_code = 0
 try:
     os.chdir(CWD)
     sys.argv = list(ARGV)
-    from ontobdc.cli import main
+    # The program is OntoBDC, or the Python package of an addon that runs its own: the CLI of a package is its \`cli\` module.
+    program = sys.argv[0]
+    if program == 'ontobdc':
+        from ontobdc.cli import main
+    else:
+        if not program.isidentifier():
+            raise ValueError(f'{program!r} is not the name of a program the runtime runs.')
+        import importlib
+        main = importlib.import_module(f'{program}.cli').main
     with contextlib.redirect_stdout(output), contextlib.redirect_stderr(errors):
         try:
             main()

@@ -375,6 +375,10 @@ export const esES: Messages = {
   'terminal.invalid': "Comando rechazado: {reason}",
 
   'queue.tab': 'Cola',
+  'describe.opened': 'La descripción de {term} está abierta en el marco principal.',
+  'listing.tab.loading': 'Listado',
+  'listing.tab': 'Listar: {kind}',
+  'describe.tab': 'Describir: {term}',
   'listing.opened': 'El listado está abierto en el marco principal: {count} encontrado(s).',
   'listing.failed': 'No se pudo mostrar el listado: {message}',
   'queue.empty': 'Ningún comando.',

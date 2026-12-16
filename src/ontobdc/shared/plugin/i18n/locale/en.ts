@@ -371,6 +371,10 @@ export const en = {
   'terminal.invalid': "Command rejected: {reason}",
 
   'queue.tab': 'Queue',
+  'describe.opened': 'The description of {term} is open in the main frame.',
+  'listing.tab.loading': 'Listing',
+  'listing.tab': 'List: {kind}',
+  'describe.tab': 'Describe: {term}',
   'listing.opened': 'The listing is open in the main frame: {count} found.',
   'listing.failed': 'Could not show the listing: {message}',
   'queue.empty': 'No commands.',

@@ -1,12 +1,13 @@
 import { entityFacadeOf } from '@/ontobdc/shared/adapter/entity-facade';
 import { nameIn } from '@/ontobdc/shared/adapter/facade-labels';
+import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
+import type { Facade } from '@/ontobdc/shared/adapter/facade-labels';
 import { forgetListing, listingOfTab, type ListedDataset } from '@/ontobdc/shared/adapter/listing-store';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
-import { getLocale, translate } from '@/ontobdc/shared/plugin/i18n';
+import { getLocale, onLocaleChange, translate } from '@/ontobdc/shared/plugin/i18n';
 
 /** One dataset as a table: a column for each field its entity type's facade has and some entity gives a value to, named in the language of the screen. */
-async function datasetTable(dataset: ListedDataset): Promise<HTMLElement> {
-  const facade = await entityFacadeOf(dataset.entity_types[0]);
+function datasetTable(dataset: ListedDataset, facade: Facade): HTMLElement {
   const locale = getLocale();
   const columns = [...facade.fields]
     .sort((left, right) => (left.order ?? 0) - (right.order ?? 0))
@@ -38,16 +39,36 @@ async function datasetTable(dataset: ListedDataset): Promise<HTMLElement> {
   return section;
 }
 
+/** The name of what the listing lists, in the language of the screen: the entity types of its datasets, once each. */
+function listedKinds(facades: Facade[]): string {
+  const locale = getLocale();
+  const names = facades.map((facade) => {
+    const name = nameIn(facade.labels, locale);
+    if (!name) throw new Error(`The entity type ${facade.name ?? ''} has no name in ${locale}.`);
+    return name;
+  });
+  return [...new Set(names)].join(', ');
+}
+
 /** The tab of a listing a command answered; its id is `listing:<request>`. Closing the tab forgets the listing. */
 export default function listingPanel(panel: { id: string }): Mountable {
   const listing = listingOfTab(panel.id);
   const element = document.createElement('div');
   element.className = 'listing-panel';
   element.dataset.state = 'loading';
-  void Promise.all(listing.datasets.map((dataset) => datasetTable(dataset))).then(
-    (tables) => {
-      element.replaceChildren(...tables);
+  let facades: Facade[] = [];
+  // The title of the tab is in the language of the screen, and follows it, once the names of the entity types are known.
+  const retitle = (): void => {
+    if (facades.length === 0) return;
+    eventBus.publish('presentation.main.panel.title.requested', 'listing', { container: 'surface', id: panel.id, title: translate('listing.tab', { kind: listedKinds(facades) }) });
+  };
+  const stopLocale = onLocaleChange(retitle);
+  void Promise.all(listing.datasets.map((dataset) => entityFacadeOf(dataset.entity_types[0]))).then(
+    (loaded) => {
+      facades = loaded;
+      element.replaceChildren(...listing.datasets.map((dataset, index) => datasetTable(dataset, loaded[index])));
       element.dataset.state = 'ready';
+      retitle();
     },
     (error: unknown) => {
       const failure = document.createElement('p');
@@ -57,5 +78,5 @@ export default function listingPanel(panel: { id: string }): Mountable {
       element.dataset.state = 'ready';
     },
   );
-  return { element, dispose: () => { forgetListing(panel.id); element.remove(); } };
+  return { element, dispose: () => { stopLocale(); forgetListing(panel.id); element.remove(); } };
 }
