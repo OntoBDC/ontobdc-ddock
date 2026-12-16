@@ -1,3 +1,5 @@
+import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
+
 type Screen = { overlay: HTMLElement; label: HTMLElement };
 
 /** The work that goes on now, in the order it began. */
@@ -48,4 +50,33 @@ export function showBusy(label: string): () => void {
     going.delete(work);
     refresh();
   };
+}
+
+/**
+ * Keeps the application darkened while `open` runs and, after it, while the tabs it opened are still reading what they
+ * show, so the screen is not left looking idle between the double-click and the file being drawn.
+ */
+export async function showBusyWhileOpening(label: string, open: () => Promise<unknown>): Promise<void> {
+  const loading = new Set<string>();
+  let release: (() => void) | undefined;
+  const stops = [
+    eventBus.subscribe('presentation.main.panel.loading.started', ({ payload }) => {
+      if (payload) loading.add(payload.id);
+    }),
+    eventBus.subscribe('presentation.main.panel.loading.finished', ({ payload }) => {
+      if (!payload) return;
+      loading.delete(payload.id);
+      if (loading.size === 0) release?.();
+    }),
+  ];
+  const done = showBusy(label);
+  try {
+    await open();
+    // The panel is mounted (and starts loading) a frame after the machine adds it.
+    await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
+    if (loading.size > 0) await new Promise<void>((resolve) => { release = resolve; });
+  } finally {
+    stops.forEach((stop) => stop());
+    done();
+  }
 }

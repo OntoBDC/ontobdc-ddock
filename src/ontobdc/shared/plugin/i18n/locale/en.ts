@@ -22,6 +22,7 @@ export const en = {
   'message.attach.files': 'Add files…',
   'message.attach.camera': 'Camera',
   'message.attach.location': 'Coordinates',
+  'busy.open_file': 'Opening file…',
   'busy.files': 'Sending files…',
   'busy.photo': 'Sending photo…',
   'busy.remote': 'Opening {the_kind}…',

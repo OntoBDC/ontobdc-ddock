@@ -1,7 +1,10 @@
 import type { AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
+import { showBusyWhileOpening } from '@/ontobdc/shared/adapter/busy';
+import { translate } from '@/ontobdc/shared/plugin/i18n';
 import { ExplorerFileOpenMachine } from '@/ontobdc/container/plugin/machine/explorer_file_open/machine';
+import type { ExplorerFileOpenRequest } from '@/ontobdc/container/plugin/machine/explorer_file_open/port';
 
 const FILE_ORIGINAL_REQUESTED = 'presentation.explorer.file.original.requested';
 type OriginalRequested = AppEventMap[typeof FILE_ORIGINAL_REQUESTED];
@@ -32,6 +35,7 @@ export class OnExplorerFileOriginalRequested {
   async run(): Promise<void> {
     if (!this.request?.item) throw new Error('The request to open the original carries no item.');
 
-    await new ExplorerFileOpenMachine({ item: this.request.item, original: true }).execute();
+    const request: ExplorerFileOpenRequest = { item: this.request.item, original: true };
+    await showBusyWhileOpening(translate('busy.open_file'), () => new ExplorerFileOpenMachine(request).execute());
   }
 }

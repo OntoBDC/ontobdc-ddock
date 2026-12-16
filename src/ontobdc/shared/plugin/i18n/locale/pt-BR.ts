@@ -26,6 +26,7 @@ export const ptBR: Messages = {
   'message.attach.files': 'Adicionar arquivos…',
   'message.attach.camera': 'Câmera',
   'message.attach.location': 'Coordenadas',
+  'busy.open_file': 'Abrindo arquivo…',
   'busy.files': 'Enviando arquivos…',
   'busy.photo': 'Enviando foto…',
   'busy.remote': "Abrindo {the_kind}…",

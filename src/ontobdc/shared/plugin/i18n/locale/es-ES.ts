@@ -26,6 +26,7 @@ export const esES: Messages = {
   'message.attach.files': 'Añadir archivos…',
   'message.attach.camera': 'Cámara',
   'message.attach.location': 'Coordenadas',
+  'busy.open_file': 'Abriendo archivo…',
   'busy.files': 'Enviando archivos…',
   'busy.photo': 'Enviando foto…',
   'busy.remote': "Abriendo {the_kind}…",
