@@ -708,6 +708,9 @@
   .md-panel img { max-width: 100%; }
   .md-panel table { border-collapse: collapse; }
   .md-panel th, .md-panel td { padding: 4px 10px; border: 1px solid var(--surface-raised); }
+  .file-views { display: flex; gap: 4px; padding: 6px 8px 0; border-bottom: 1px solid var(--border-strong); }
+  .file-view-button { background: none; border: 0; border-bottom: 2px solid transparent; color: var(--text-secondary); padding: 6px 12px; cursor: pointer; font: inherit; }
+  .file-view-button[aria-selected="true"] { color: var(--text-strong); border-bottom-color: var(--accent); }
   .xlsx-panel .xlsx-sheets { margin: 8px; padding: 4px 8px; background: var(--surface-raised); color: var(--text); border: 1px solid var(--border-strong); border-radius: 4px; }
   .xlsx-panel table,
   .csv-panel table { border-collapse: collapse; font-size: 13px; }

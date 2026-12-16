@@ -2,7 +2,7 @@ import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { fileMetadataOf, openFileTabRequest } from '@/ontobdc/shared/adapter/file-metadata';
 import type { CapabilityContext, CapabilityMetadata } from '@/ontobdc/shared/domain/model/capability';
 
-const EXTENSIONS = new Set(['xlsx']);
+const EXTENSIONS = new Set(['xlsx', 'xls']);
 
 /**
  * A responsibility of `file_opening_strategy_found` (see

@@ -31,9 +31,11 @@ function withConfig(command: RewrittenCommand): RewrittenCommand {
 
 /**
  * The command after every rewriter of the config changed it, and given the config of the application; the same command
- * when neither applies. A command an addon answered is left as it answered it: no other rewriter, and no config, follows.
- * `onRemote` is told, before the first addon that runs the command at a server takes it, the command as it is then: that
- * is the command the queue shows, which is not the one that was asked for when an addon before it moved the command.
+ * when neither applies. A command an addon answered is left as it answered it: no other rewriter follows. `onRemote` is told,
+ * before the first addon that runs the command at a server takes it, the command as it is then: that is the command the queue
+ * shows, which is not the one that was asked for when an addon before it moved the command. The config is given to the command
+ * after that, and before that addon takes it, so that the server gets it as well: a container of the server is refreshed with
+ * the constraint and the machine packages of the application, as a container of this computer is.
  */
 export async function rewriteCommand(command: RewrittenCommand, onRemote: (current: RewrittenCommand) => void): Promise<RewrittenCommand> {
   let current = command;
@@ -42,6 +44,7 @@ export async function rewriteCommand(command: RewrittenCommand, onRemote: (curre
     if (!told && rewriter.remote?.(current) === true) {
       onRemote(current);
       told = true;
+      current = withConfig(current);
     }
     current = await rewriter.rewrite(current);
     if (current.answer) return current;

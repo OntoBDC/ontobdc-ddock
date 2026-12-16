@@ -168,6 +168,7 @@ export const en = {
   'entity.action.save': 'Save',
   'entity.action.discard': 'Discard changes',
   'images.noPreview': 'No preview',
+  'file.view.workbook': 'Workbook',
   'file.loading': 'Loading the file…',
   'panel.loading': 'Opening the tab…',
   'file.reload': 'Reload the file',

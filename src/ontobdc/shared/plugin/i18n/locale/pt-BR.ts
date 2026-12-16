@@ -172,6 +172,7 @@ export const ptBR: Messages = {
   'entity.action.save': 'Salvar',
   'entity.action.discard': 'Descartar alterações',
   'images.noPreview': 'Sem pré-visualização',
+  'file.view.workbook': 'Planilha',
   'file.loading': 'Carregando o arquivo…',
   'panel.loading': 'Abrindo a aba…',
   'file.reload': 'Recarregar o arquivo',

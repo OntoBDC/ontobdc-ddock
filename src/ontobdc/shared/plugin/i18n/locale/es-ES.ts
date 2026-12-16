@@ -172,6 +172,7 @@ export const esES: Messages = {
   'entity.action.save': 'Guardar',
   'entity.action.discard': 'Descartar cambios',
   'images.noPreview': 'Sin vista previa',
+  'file.view.workbook': 'Hoja de cálculo',
   'file.loading': 'Cargando el archivo…',
   'panel.loading': 'Abriendo la pestaña…',
   'file.reload': 'Recargar el archivo',

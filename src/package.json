@@ -1,7 +1,7 @@
 {
   "name": "ontobdc",
   "private": true,
-  "version": "0.7.5",
+  "version": "0.7.6",
   "type": "module",
   "workspaces": [
     "addon/*"
@@ -31,6 +31,7 @@
     "n3": "^2.13.12",
     "pdfjs-dist": "^4.10.38",
     "read-excel-file": "^9.3.12",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
     "xstate": "^5.33.2",
     "yaml": "^2.9.1"
   },
