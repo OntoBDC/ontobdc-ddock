@@ -4,7 +4,9 @@ import type { Json } from '@/ontobdc/shared/domain/model/command-execution';
 export type ListedEntity = { iri: string; name: string; fields: Array<{ name: string; values: string[] }> };
 /** The entities of one dataset that a listing answers, all of the entity types it names. */
 export type ListedDataset = { title: string; path: string; entity_types: string[]; entities: ListedEntity[] };
-export type Listing = { title: string; datasets: ListedDataset[] };
+/** A file the command could not read, with why; the listing shows it next to the datasets that were read. */
+export type ListedFailure = { path: string; error: string };
+export type Listing = { title: string; datasets: ListedDataset[]; failed: ListedFailure[] };
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -22,7 +24,12 @@ export function listingOf(answer: Json): Listing | null {
     }
     return dataset as unknown as ListedDataset;
   });
-  return { title: typeof answer.title === 'string' ? answer.title : '', datasets };
+  // `failed` is optional in the answer: it is there only when some file could not be read.
+  const failed = answer.content.failed === undefined ? [] : answer.content.failed;
+  if (!Array.isArray(failed) || failed.some((item) => !isRecord(item) || typeof item.path !== 'string' || typeof item.error !== 'string')) {
+    throw new Error('The failed files of the listing are not a list of a path and an error.');
+  }
+  return { title: typeof answer.title === 'string' ? answer.title : '', datasets, failed: failed as ListedFailure[] };
 }
 
 const kept = new Map<string, Listing>();

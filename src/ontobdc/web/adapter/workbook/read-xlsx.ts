@@ -1,6 +1,8 @@
 import type ExcelJS from 'exceljs';
+import { getLocale } from '@/ontobdc/shared/plugin/i18n';
 import { MAX_TABLE_ROWS } from '@/ontobdc/shared/adapter/table';
 import { cssColor, themeColors } from '@/ontobdc/web/adapter/workbook/colors';
+import { relativeRelationships } from '@/ontobdc/web/adapter/workbook/relationships';
 import { localizeNumber } from '@/ontobdc/web/adapter/workbook/number-text';
 import { DEFAULT_COLUMN_WIDTH, DEFAULT_ROW_HEIGHT, type SheetCell, type SheetImage, type SheetMerge, type Workbook, type WorkbookSheet } from '@/ontobdc/web/adapter/workbook/model';
 
@@ -33,12 +35,15 @@ function plain(value: ExcelJS.CellValue): Plain {
 /** A date as the number of days the spreadsheet program counts from 1900, which is what its formats are made for. */
 const serial = (date: Date): number => date.getTime() / 86400000 + 25569;
 
+/** The short date every workbook names as `mm-dd-yy` (its format 14), which the spreadsheet program writes in the order of the region of the computer: day first, but in English. */
+const dateFormat = (format: string): string => (format !== 'mm-dd-yy' ? format : getLocale().toLowerCase().startsWith('en') ? 'm/d/yyyy' : 'dd/mm/yyyy');
+
 function textOf(value: Plain, format: string | undefined, ssf: Ssf): { text: string; align: SheetCell['align'] } {
   if (value === null) return { text: '', align: 'left' };
   if (typeof value === 'string') return { text: value, align: value.startsWith('#') && /^#[A-Z0-9/?!]+$/.test(value) ? 'center' : 'left' };
   if (typeof value === 'boolean') return { text: value ? 'TRUE' : 'FALSE', align: 'center' };
-  if (value instanceof Date) return { text: ssf.format(format && format !== 'General' ? format : 'm/d/yy', serial(value)), align: 'right' };
-  const code = format ?? 'General';
+  if (value instanceof Date) return { text: ssf.format(dateFormat(format && format !== 'General' ? format : 'm/d/yy'), serial(value)), align: 'right' };
+  const code = dateFormat(format ?? 'General');
   const text = ssf.format(code, value);
   return { text: ssf.is_date(code) ? text : localizeNumber(text), align: 'right' };
 }
@@ -154,7 +159,8 @@ function readSheet(book: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, theme: stri
     return { width: column.width ? columnPixels(column.width) : defaultColumn, hidden: column.hidden };
   });
 
-  const view = sheet.views[0];
+  // A sheet may have no view at all (the sheet of the federation has none): it has no frozen panes.
+  const view = (sheet.views as ExcelJS.WorksheetView[] | null)?.[0];
   const frozen = view?.state === 'frozen' ? { rows: view.ySplit ?? 0, columns: view.xSplit ?? 0 } : { rows: 0, columns: 0 };
 
   const images: SheetImage[] = [];
@@ -195,7 +201,7 @@ function readSheet(book: ExcelJS.Workbook, sheet: ExcelJS.Worksheet, theme: stri
 export async function readXlsx(file: File): Promise<Workbook> {
   const [{ default: Excel }, SheetJS] = await Promise.all([import('exceljs'), import('xlsx')]);
   const book = new Excel.Workbook();
-  await book.xlsx.load(await file.arrayBuffer());
+  await book.xlsx.load(await relativeRelationships(await file.arrayBuffer()));
   const themes = (book as unknown as { _themes?: Record<string, string> })._themes ?? {};
   const xml = themes.theme1;
   if (!xml) throw new Error(`The workbook ${file.name} has no theme.`);

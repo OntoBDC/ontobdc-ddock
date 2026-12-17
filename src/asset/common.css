@@ -700,6 +700,9 @@
   .listing-table th, .listing-table td { text-align: left; padding: 4px 10px; border-bottom: 1px solid var(--border); white-space: nowrap; }
   .listing-table th { position: sticky; top: 0; background: var(--surface-raised); color: var(--text-strong); }
   .listing-failed { color: var(--text-strong); }
+  .listing-unreadable { margin: 0 0 12px; padding: 8px 12px; border: 1px solid var(--text-error); border-left-width: 4px; border-radius: 4px; color: var(--text-error); }
+  .listing-unreadable h3 { margin: 0 0 6px; font-size: 14px; color: var(--text-error); }
+  .listing-unreadable ul { margin: 0; padding-left: 18px; font-size: 13px; }
   .txt-panel pre { margin: 0; padding: 12px; font: 13px/1.5 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; white-space: pre-wrap; word-break: break-word; }
   .md-panel .md-content { max-width: 860px; margin: 0 auto; padding: 16px 24px; font-size: 14px; line-height: 1.6; }
   .md-panel h1, .md-panel h2, .md-panel h3 { margin: 1.2em 0 .5em; line-height: 1.25; color: var(--text-strong); }

@@ -392,6 +392,7 @@ export const esES: Messages = {
   'listing.tab': 'Listar: {kind}',
   'describe.tab': 'Describir: {term}',
   'listing.opened': 'El listado está abierto en el marco principal: {count} encontrado(s).',
+  'listing.unreadable': '{count} archivo(s) no pudieron leerse:',
   'listing.failed': 'No se pudo mostrar el listado: {message}',
   'queue.empty': 'Ningún comando.',
   'queue.status.queued': 'en cola',

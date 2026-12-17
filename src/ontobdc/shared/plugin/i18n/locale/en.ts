@@ -388,6 +388,7 @@ export const en = {
   'listing.tab': 'List: {kind}',
   'describe.tab': 'Describe: {term}',
   'listing.opened': 'The listing is open in the main frame: {count} found.',
+  'listing.unreadable': '{count} file(s) could not be read:',
   'listing.failed': 'Could not show the listing: {message}',
   'queue.empty': 'No commands.',
   'queue.status.queued': 'queued',

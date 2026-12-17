@@ -1,7 +1,7 @@
 {
   "name": "ontobdc",
   "private": true,
-  "version": "0.7.9",
+  "version": "0.7.10",
   "type": "module",
   "workspaces": [
     "addon/*"
@@ -28,6 +28,7 @@
     "dompurify": "^3.4.17",
     "exceljs": "^4.4.0",
     "heic-to": "^1.6.6",
+    "jszip": "3.10.2",
     "marked": "^18.1.1",
     "n3": "^2.13.12",
     "pdfjs-dist": "^4.10.38",

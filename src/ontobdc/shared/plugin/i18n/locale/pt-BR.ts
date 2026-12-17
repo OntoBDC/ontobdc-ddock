@@ -392,6 +392,7 @@ export const ptBR: Messages = {
   'listing.tab': 'Listar: {kind}',
   'describe.tab': 'Descrever: {term}',
   'listing.opened': 'A listagem está aberta no quadro principal: {count} encontrado(s).',
+  'listing.unreadable': '{count} arquivo(s) não puderam ser lidos:',
   'listing.failed': 'Não foi possível mostrar a listagem: {message}',
   'queue.empty': 'Nenhum comando.',
   'queue.status.queued': 'na fila',
