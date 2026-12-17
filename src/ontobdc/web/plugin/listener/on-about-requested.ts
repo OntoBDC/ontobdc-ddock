@@ -1,5 +1,6 @@
 import { runPackageVersionsQuery, waitForPythonReady } from '@/ontobdc/shared/adapter/command';
 import { commandPackages } from '@/ontobdc/shared/adapter/command-rewriter';
+import { Config } from '@/ontobdc/shared/adapter/config';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 
@@ -20,7 +21,7 @@ export class OnAboutRequested {
   static readonly METADATA: ListenerMetadata = {
     id: SOURCE,
     logical_component: 'web',
-    description: 'Asks the Python runtime which versions of the packages the application runs on are installed in it and publishes them.',
+    description: 'Publishes the versions of the ddock, of the application and of the packages it runs on, which it asks the Python runtime for.',
     arguments: [
       {
         listen: [ABOUT_REQUESTED],
@@ -44,8 +45,13 @@ export class OnAboutRequested {
     try {
       await waitForPythonReady();
       const { versions } = await runPackageVersionsQuery(SOURCE, OnAboutRequested.packages().map(({ name }) => name));
+      const application = Config.application();
       eventBus.publish('presentation.main.about.found', SOURCE, {
-        packages: OnAboutRequested.packages().map(({ name, label }) => ({ name, label, version: versions[name] ?? null })),
+        packages: [
+          { name: 'ddock', label: 'dDock', version: __DDOCK_VERSION__ },
+          ...(application === null ? [] : [{ name: 'application', label: application.name, version: application.version }]),
+          ...OnAboutRequested.packages().map(({ name, label }) => ({ name, label, version: versions[name] ?? null })),
+        ],
       });
     } catch (error) {
       eventBus.publish('presentation.main.about.failed', SOURCE, { message: error instanceof Error ? error.message : String(error) });
