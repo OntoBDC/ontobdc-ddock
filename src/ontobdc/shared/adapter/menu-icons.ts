@@ -8,6 +8,9 @@ export const DRAW_ICON = outline('<rect x="2.5" y="2.5" width="6" height="6"/><c
 /** Two arrows going round: read again. */
 export const REFRESH_ICON = outline('<path d="M13 8a5 5 0 1 1-1.5-3.5"/><path d="M13 2.5v3h-3"/>');
 
+/** An arrow going down into a tray: download. */
+export const DOWNLOAD_ICON = outline('<path d="M8 2.5v8M5 7.5l3 3 3-3"/><path d="M2.5 10v3h11v-3"/>');
+
 /** An arrow going up out of a tray: send. */
 export const UPLOAD_ICON = outline('<path d="M8 10.5V2.5M5 5.5l3-3 3 3"/><path d="M2.5 10v3h11v-3"/>');
 

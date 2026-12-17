@@ -15,6 +15,7 @@ const FAILURES: Record<string, MessageKey> = {
   'presentation.explorer.file.upload.failed': 'notice.upload.failed',
   'presentation.container.refresh.failed': 'notice.container.refresh.failed',
   'presentation.explorer.folder.create.failed': 'notice.folder.create.failed',
+  'presentation.explorer.file.download.failed': 'notice.file.download.failed',
   'presentation.explorer.file.rename.failed': 'notice.file.rename.failed',
   'presentation.explorer.file.move.failed': 'notice.file.move.failed',
   'presentation.explorer.file.delete.failed': 'notice.file.delete.failed',

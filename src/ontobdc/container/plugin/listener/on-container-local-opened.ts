@@ -4,7 +4,6 @@ import { ContextRepository } from '@/ontobdc/shared/adapter/context';
 import { runFeatureMessageQuery, waitForPythonReady } from '@/ontobdc/shared/adapter/command';
 import { Config } from '@/ontobdc/shared/adapter/config';
 import { getLocale } from '@/ontobdc/shared/plugin/i18n';
-import { CONTAINER_REFRESH_COMMAND } from '@/ontobdc/shared/domain/model/container-command';
 import type { ContainerOpened } from '@/ontobdc/shared/domain/model/container';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 import type {
@@ -38,11 +37,9 @@ export class OnContainerLocalOpened {
     if (!container?.folder) throw new Error('The opened local container carries no folder.');
     await new ContextRepository(container.folder).set('container_availability', 'local');
 
-    // The terminal shows this command and the run listener executes it, as both hear the same event.
-    eventBus.publish('presentation.main.command.requested', 'web_on_container_local_opened', {
-      requestId: crypto.randomUUID(),
-      command: CONTAINER_REFRESH_COMMAND,
-    });
+    // The container was refreshed to be opened (the attach, or the creation and its health, run the whole refresh): what follows a refresh
+    // follows the opening, and the refresh is not run again, which for a large project takes as long as the attach did.
+    eventBus.publish('presentation.container.refresh.completed', 'web_on_container_local_opened', { requestId: crypto.randomUUID() });
 
     await this.publishContainerOpenedMessage(container);
   }

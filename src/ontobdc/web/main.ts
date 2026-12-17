@@ -17,6 +17,7 @@ import { Session } from '@/ontobdc/shared/adapter/session';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
 import { initContainerStatus } from '@/ontobdc/web/adapter/container-status';
+import { initSessionExpiry } from '@/ontobdc/web/adapter/session-expiry';
 import { initPanelLoading } from '@/ontobdc/web/adapter/panel-loading';
 import { setupSplitters } from '@/ontobdc/web/adapter/splitters';
 import { onViewportModeChange } from '@/ontobdc/shared/adapter/viewport';
@@ -34,6 +35,7 @@ const containerRepository = ContainerRepository.getInstance();
 const entityRepository = EntityRepository.getInstance();
 Session.getInstance();
 const disposeContainerStatus = initContainerStatus();
+const disposeSessionExpiry = initSessionExpiry();
 const disposePanelLoading = initPanelLoading();
 const disposeListeners = await new ListenerLoader().load();
 
@@ -50,6 +52,7 @@ if (import.meta.hot) import.meta.hot.dispose(() => {
   containerRepository.dispose();
   entityRepository.dispose();
   disposeContainerStatus();
+  disposeSessionExpiry();
   disposePanelLoading();
   disposeListeners();
   disposeRuntime();

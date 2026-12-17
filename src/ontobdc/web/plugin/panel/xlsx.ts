@@ -1,37 +1,19 @@
-import readXlsxFile from 'read-excel-file/browser';
 import { fileViews } from '@/ontobdc/shared/adapter/file-views';
 import { makeFilePanel } from '@/ontobdc/shared/adapter/file-panel';
-import { renderTable } from '@/ontobdc/shared/adapter/table';
 import { translate } from '@/ontobdc/shared/plugin/i18n';
-
-const cellText = (value: unknown): string => {
-  if (value === null || value === undefined) return '';
-  if (value instanceof Date) return value.toLocaleString();
-  return String(value);
-};
+import { readXlsx } from '@/ontobdc/web/adapter/workbook/read-xlsx';
+import { readXls } from '@/ontobdc/web/adapter/workbook/read-xls';
+import { renderWorkbook } from '@/ontobdc/web/adapter/workbook/render';
 
 /** The view each tab shows, by the path of its file: a tab drawn again keeps the view the person chose. */
 const chosen = new Map<string, string>();
 const WORKBOOK_VIEW = 'workbook';
 
-type Sheet = { sheet: string; data: unknown[][] };
-
-/** The sheets of a workbook, read by the format of the file: `.xls` is the binary format of old Excel, which `read-excel-file` does not read. */
-const readSheets = async (file: File, item: string): Promise<Sheet[]> => {
-  if (!item.toLowerCase().endsWith('.xls')) return readXlsxFile(file);
-  const SheetJS = await import('xlsx');
-  const book = SheetJS.read(await file.arrayBuffer(), { type: 'array' });
-  return book.SheetNames.map((name) => {
-    const sheet = book.Sheets[name];
-    if (!sheet) throw new Error(`The workbook ${item} has no sheet "${name}".`);
-    return { sheet: name, data: SheetJS.utils.sheet_to_json<unknown[]>(sheet, { header: 1, raw: false }).map((row) => Array.from(row)) };
-  });
-};
-
 /**
  * Content of an Excel (.xlsx or .xls) tab, read-only; the Dockview panel id is
- * `xlsx:<path>`. Each sheet of the workbook is a table, the first row is its
- * header, and formulas show the value last calculated by Excel. When the addons
+ * `xlsx:<path>`. The workbook is drawn as Excel does (the look of the cells, the letters of the
+ * columns and the numbers of the rows, and the tabs of the sheets at the foot), and formulas show
+ * the value last calculated by Excel; an `.xls` has no more than the values, the sizes and the fills. When the addons
  * have views for the file (`file-views.ts`) the tab has a switch between the
  * workbook and them. Closing the tab publishes `presentation.main.xlsx.closed` with the path.
  */
@@ -40,27 +22,14 @@ export default makeFilePanel({
   className: 'xlsx-panel',
   closedEvent: 'presentation.main.xlsx.closed',
   render: async (file, element, item) => {
-    const sheets = await readSheets(file, item);
-    const tables = sheets.map((sheet) => sheet.data.map((row) => row.map(cellText)));
-
-    const workbook = document.createElement('div');
-    workbook.className = 'xlsx-workbook';
-    const body = document.createElement('div');
-    const show = (index: number): void => body.replaceChildren(renderTable(tables[index] ?? []));
-    if (sheets.length > 1) {
-      const picker = document.createElement('select');
-      picker.className = 'xlsx-sheets';
-      sheets.forEach((sheet, index) => picker.add(new Option(sheet.sheet, String(index))));
-      picker.addEventListener('change', () => show(Number(picker.value)));
-      workbook.appendChild(picker);
-    }
-    workbook.appendChild(body);
-    show(0);
+    const workbookData = await (item.toLowerCase().endsWith('.xls') ? readXls(file) : readXlsx(file));
+    const drawn = renderWorkbook(workbookData, item);
+    const workbook = drawn.element;
 
     const views = fileViews(item);
     if (views.length === 0) {
       element.appendChild(workbook);
-      return;
+      return drawn.release;
     }
 
     const switcher = document.createElement('div');
@@ -111,6 +80,7 @@ export default makeFilePanel({
     return () => {
       current += 1;
       release?.();
+      drawn.release();
     };
   },
 });

@@ -1,7 +1,7 @@
 {
   "name": "ontobdc",
   "private": true,
-  "version": "0.7.8",
+  "version": "0.7.9",
   "type": "module",
   "workspaces": [
     "addon/*"
@@ -26,6 +26,7 @@
     "dockview": "8.3.1",
     "docx-preview": "^0.4.1",
     "dompurify": "^3.4.17",
+    "exceljs": "^4.4.0",
     "heic-to": "^1.6.6",
     "marked": "^18.1.1",
     "n3": "^2.13.12",

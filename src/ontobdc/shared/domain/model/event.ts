@@ -74,6 +74,9 @@ type ExplorerEvents = {
   /** The person asked to relate a file to the entity of the active tab; item is the path of the file. */
   'presentation.explorer.file.relate.requested': { item: string };
   'presentation.explorer.file.relate.failed': { item: string; message: string };
+  /** The person asked for a copy of a file of the container; `name`, when given, is what the copy is called, without the extension of the file. */
+  'presentation.explorer.file.download.requested': { item: string; name?: string };
+  'presentation.explorer.file.download.failed': { item: string; message: string };
   'presentation.explorer.file.rename.failed': { item: string; message: string };
   'presentation.explorer.file.move.failed': { item: string; message: string };
   'presentation.explorer.file.delete.failed': { item: string; message: string };

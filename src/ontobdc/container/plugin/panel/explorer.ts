@@ -7,7 +7,7 @@ import { ContainerRepository } from '@/ontobdc/shared/adapter/container-reposito
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { tagNodesOf } from '@/ontobdc/shared/adapter/entity-tags';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
-import { DELETE_ICON, MOVE_ICON, NEW_FOLDER_ICON, NEW_ICON, OPEN_ICON, REFRESH_ICON, RELATE_ICON, RENAME_ICON, UPLOAD_ICON } from '@/ontobdc/shared/adapter/menu-icons';
+import { DELETE_ICON, DOWNLOAD_ICON, MOVE_ICON, NEW_FOLDER_ICON, NEW_ICON, OPEN_ICON, REFRESH_ICON, RELATE_ICON, RENAME_ICON, UPLOAD_ICON } from '@/ontobdc/shared/adapter/menu-icons';
 import { createViewToggle } from '@/ontobdc/shared/adapter/view-toggle';
 import { alternativeFiles } from '@/ontobdc/shared/adapter/alternative-files';
 import { createThumbnails, extensionLabel, isImageFile } from '@/ontobdc/shared/adapter/file-thumbnails';
@@ -33,6 +33,7 @@ const EXPLORER_GROUPS: Array<{ id: ExplorerGroupId; label: MessageKey }> = [
 const ITEM_MENU: Record<ExplorerGroupId, ActionMenuTable> = {
   files: [
     { id: 'open', label: 'explorer.menu.open', icon: OPEN_ICON, event: 'presentation.explorer.file.activated' },
+    { id: 'download', label: 'explorer.menu.download', icon: DOWNLOAD_ICON, event: 'presentation.explorer.file.download.requested' },
     { id: 'reload', label: 'explorer.menu.reload', icon: REFRESH_ICON, event: 'presentation.explorer.file.reload.requested' },
     { id: 'relate', label: 'explorer.menu.relate', icon: RELATE_ICON, event: 'presentation.explorer.file.relate.requested' },
     { id: 'rename', label: 'explorer.menu.rename', icon: RENAME_ICON, shortcut: 'explorer.menu.shortcut.rename', event: 'presentation.explorer.file.rename.requested' },

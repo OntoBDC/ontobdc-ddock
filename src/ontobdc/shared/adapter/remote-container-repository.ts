@@ -198,7 +198,12 @@ export class RemoteContainerRepository {
       credentials: 'omit',
       body: body === undefined || body instanceof FormData ? body : JSON.stringify(body.json),
     });
-    if (response.status === 401) throw new Error('Your login expired. Log in again.');
+    if (response.status === 401) {
+      // The server does not accept the token any more: it is forgotten, and the person is logged out, as when its time runs out.
+      this.tokens.forget(url.href);
+      eventBus.publish('presentation.user.logout.succeeded', 'remote-container-repository');
+      throw new Error('Your login expired. Log in again.');
+    }
     return response;
   }
 

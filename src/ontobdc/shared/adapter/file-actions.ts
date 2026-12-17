@@ -21,7 +21,7 @@ export type FileAction = {
 };
 
 /** The entries of the core, which an action of an addon cannot take the name of. */
-const CORE_ACTIONS: ReadonlySet<string> = new Set(['open', 'open-original', 'reload', 'relate', 'rename', 'delete']);
+const CORE_ACTIONS: ReadonlySet<string> = new Set(['open', 'open-original', 'download', 'reload', 'relate', 'rename', 'delete']);
 
 const modules = import.meta.glob<FileAction>('@/addon/*/ddock/plugin/file-action/*.ts', { eager: true, import: 'default' });
 
