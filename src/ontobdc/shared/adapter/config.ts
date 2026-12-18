@@ -118,14 +118,18 @@ export class Config {
   }
 
   /**
-   * The application the ddock runs as: its name (`override.title`) and its version (`version`, which `ontobdc ddock --update` copies from the `system.obdc` of the
-   * application). The ddock alone, with no application on it, declares no version, and then it is none.
+   * The application the ddock runs as: its name, and its version (`version`, which `ontobdc ddock --update` copies from the `system.obdc` of the
+   * application). The name is `name`, which `ontobdc ddock --update` copies from the `system.obdc` of the application when it has one, and
+   * `override.title`, the title of the page, when the config has no `name`. The ddock alone, with no application on it, declares no version, and then it is none.
    */
   static application(): { name: string; version: string } | null {
     const version = valueAt('version');
     if (version === undefined) return null;
     if (typeof version !== 'string' || !version.trim()) throw new Error('The config has no text at "version".');
-    return { name: Config.text('override.title'), version };
+    const name = valueAt('name');
+    if (name === undefined) return { name: Config.text('override.title'), version };
+    if (typeof name !== 'string' || !name.trim()) throw new Error('The config has no text at "name".');
+    return { name, version };
   }
 
   /** The text of the path in the language: the path holds a text for each language (`override.subtitle`), and the one of the language has to be there and not be blank. */
