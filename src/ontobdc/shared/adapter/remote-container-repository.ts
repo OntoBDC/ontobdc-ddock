@@ -141,7 +141,8 @@ export class RemoteContainerRepository {
 
   /**
    * Sends the file to the server as the POST of `url` says (`/files/<project>?path=<where>`), in the field `file` of a form.
-   * Says whether the server took it: it does not overwrite, so a file that is there answers 409, and is left as it was.
+   * Says whether the server took it: a file that is there answers 409, and is left as it was, unless the query of `url` says
+   * `overwrite=true`, which replaces it all at once (a folder is never replaced).
    */
   async upload(url: URL, file: File): Promise<boolean> {
     const body = new FormData();

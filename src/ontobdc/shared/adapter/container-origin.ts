@@ -12,9 +12,9 @@ export interface ContainerOrigin {
   /**
    * Sends the file to the origin, to be at the path, which is where the origin keeps it: the folder only holds what was
    * brought from there. Says whether the origin took it: one that already has a file at the path leaves it as it is, and
-   * the answer is false.
+   * the answer is false, unless `overwrite` is set, which replaces the file that is there (a folder is never replaced).
    */
-  upload(path: string, file: File): Promise<boolean>;
+  upload(path: string, file: File, options?: { overwrite?: boolean }): Promise<boolean>;
 
   /**
    * Gives the file or the folder at the path another name, in the folder it is in, at the origin. Says whether it did: one

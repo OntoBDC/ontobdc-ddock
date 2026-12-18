@@ -90,7 +90,7 @@ type ExplorerEvents = {
   'presentation.explorer.file.upload.requested': { path: string };
   /** The user picked files on their computer to upload to path (as in the request); nothing was sent yet. */
   'presentation.explorer.file.upload.selected': { path: string; files: File[] };
-  /** The picked files were written into path of the container; skipped are the names that already existed there and were left as they were. */
+  /** The picked files were written into path of the container (the ones the person confirmed to replace among them); skipped are the names that already existed there and were left as they were. */
   'presentation.explorer.file.uploaded': { path: string; files: string[]; skipped: string[] };
   /** The picked files could not be written into path of the container. */
   'presentation.explorer.file.upload.failed': { path: string; message: string };

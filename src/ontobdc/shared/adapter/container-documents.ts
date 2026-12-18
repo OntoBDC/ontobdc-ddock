@@ -24,6 +24,14 @@ export function documentIri(identifier: string, path: string): string {
   return `urn:ontobdc:storage/container/${encodeURIComponent(identifier)}/payload/document/${path.split('/').map(encodeURIComponent).join('/')}`;
 }
 
+/** The path, in the container, of the file a document IRI is of: the inverse of `documentIri`. */
+export function documentPath(iri: string): string {
+  const marker = '/payload/document/';
+  const at = iri.indexOf(marker);
+  if (!iri.startsWith('urn:ontobdc:storage/container/') || at < 0) throw new Error(`Not the IRI of a document of a container: ${iri}`);
+  return iri.slice(at + marker.length).split('/').map(decodeURIComponent).join('/');
+}
+
 /** The files of the container that can be documents: every file but the ones of the metadata directories. */
 export async function containerDocuments(folder: FileSystemDirectoryHandle): Promise<ContainerDocument[]> {
   const files = ContainerFileRepository.of(folder);

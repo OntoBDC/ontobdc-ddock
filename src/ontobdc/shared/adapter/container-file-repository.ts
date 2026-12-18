@@ -75,6 +75,8 @@ export class ContainerFileRepository {
   async exists(path: string): Promise<boolean> {
     return this.file(path).then(() => true, (error: unknown) => {
       if (isNotFound(error)) return false;
+      // A directory at the path is not a file.
+      if (error instanceof DOMException && error.name === 'TypeMismatchError') return false;
       throw error;
     });
   }
@@ -144,9 +146,11 @@ export class ContainerFileRepository {
     return directory;
   }
 
+  /** Whether `name` is taken in the directory, by a file or by a directory (the browser answers a type mismatch for the second). */
   private async has(parent: FileSystemDirectoryHandle, name: string): Promise<boolean> {
     return parent.getFileHandle(name).then(() => true, (error: unknown) => {
       if (isNotFound(error)) return false;
+      if (error instanceof DOMException && error.name === 'TypeMismatchError') return true;
       throw error;
     });
   }

@@ -11,12 +11,13 @@ import { translate } from '@/ontobdc/shared/plugin/i18n';
  * close the modal in any other way. The modal is removed once answered.
  *
  * The documents of `preferred` (IRIs, such as the ones the entity already refers to) come first, apart from the rest by
- * a thin line, and are in the list of all the files too.
+ * a thin line, and are in the list of all the files too. With `extensions` (such as `['.pdf']`, lower case, with the dot) only the files that end in one of them are listed.
  */
-export async function pickDocument(options: { preferred?: string[] } = {}): Promise<string | null> {
+export async function pickDocument(options: { preferred?: string[]; extensions?: string[] } = {}): Promise<string | null> {
   const folder = ContainerRepository.getInstance().get()?.folder;
   if (!folder) throw new Error('The files of the container cannot be listed: it is not open with write access.');
-  const documents = await containerDocuments(folder);
+  const { extensions } = options;
+  const documents = (await containerDocuments(folder)).filter(({ path }) => extensions === undefined || extensions.some((extension) => path.toLowerCase().endsWith(extension)));
   const preferred = (options.preferred ?? []).flatMap((iri) => documents.filter((candidate) => candidate.iri === iri));
 
   return new Promise<string | null>((resolve) => {

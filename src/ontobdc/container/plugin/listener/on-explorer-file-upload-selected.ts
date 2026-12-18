@@ -36,8 +36,8 @@ export class OnExplorerFileUploadSelected {
   /**
    * Writes each picked file into `path` of the container folder, creating the
    * directories of the path that are missing; for a project of the server, sends it to the
-   * server, which keeps the files, and the folder of the browser is not touched. A file that already exists there is
-   * left as it is and reported as skipped; nothing is overwritten. When at least
+   * server, which keeps the files, and the folder of the browser is not touched. The files that already exist there are asked about once:
+   * the ones the person confirms are replaced, and the others are left as they are and reported as skipped. When at least
    * one file was written, publishes `presentation.explorer.file.uploaded` and runs
    * `ontobdc container --refresh`, so the container sees the new files, with the screen dark and a spinner until then; a
    * refresh that fails publishes `presentation.container.refresh.failed`. When the

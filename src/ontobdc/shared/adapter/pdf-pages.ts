@@ -1,3 +1,4 @@
+import type { PDFDocumentProxy } from 'pdfjs-dist';
 import { translate } from '@/ontobdc/shared/plugin/i18n';
 
 /** The page that is drawn before the others, so that the tab has something to show when it stops loading. */
@@ -16,14 +17,19 @@ function widthOf(element: HTMLElement): Promise<number> {
   });
 }
 
+/** A PDF opened with pdf.js, whose pages are read and drawn; the caller destroys it when it is done with it. */
+export async function openPdf(file: Blob): Promise<PDFDocumentProxy> {
+  const pdfjs = await import('pdfjs-dist');
+  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
+  return pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+}
+
 /**
  * Draws the pages of a PDF one under the other, each as wide as the element, for a screen where the viewer of the browser
  * does not fit: pdf.js reads the file and draws a page when it comes into view. Returns how to release what it holds.
  */
 export async function renderPdfPages(file: File, element: HTMLElement): Promise<() => void> {
-  const pdfjs = await import('pdfjs-dist');
-  pdfjs.GlobalWorkerOptions.workerSrc = (await import('pdfjs-dist/build/pdf.worker.min.mjs?url')).default;
-  const pdf = await pdfjs.getDocument({ data: new Uint8Array(await file.arrayBuffer()) }).promise;
+  const pdf = await openPdf(file);
 
   const pages = document.createElement('div');
   pages.className = 'pdf-pages';
