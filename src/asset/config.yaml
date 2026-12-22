@@ -42,6 +42,20 @@ assistant:
     # in pt-BR: the messages that meant a command came from 0.93 up, the ones that meant none (a recipe, a joke, the weather)
     # up to 0.90.
     minimumScore: 0.92
+  # The tools of InfoBIM that a language model may call, and which of them it is told of for a message.
+  tool:
+    # How close (the cosine) the description of a tool, or another way it is said, has to be to a message for the tool to count as one the
+    # message may mean. Measured with multilingual-e5-small on the 28 tools in pt-BR, en and es-ES, with 19 messages that meant a tool and 6
+    # that meant none (a recipe, a joke, the weather): the tool meant came first in 15 of the 19 and among the first three in all 19, with
+    # 0.85 to 1.00; what the messages that meant none came closest to was 0.81 to 0.90.
+    minimumScore: 0.90
+    # How many tools have to be that close for the descriptions to be enough. With fewer, the ways of asking for them that the usage ontology
+    # has are consulted too, and each tool keeps the closer of the two.
+    confident: 3
+    # How many tools the model is told of: a small model reads a few well, and badly many.
+    offered: 5
+    # How many calls a turn may make, the ones refused and the ones written badly included: with more, the model is stopped.
+    maxCalls: 4
 
 # The texts the placeholders of the messages take, by name and then by language: `lang.<name>.<language>`. The
 # application declares the ones that are its own in its system.obdc, and `ontobdc ddock --update` copies them here.

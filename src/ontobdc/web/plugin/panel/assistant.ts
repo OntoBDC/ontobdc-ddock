@@ -10,6 +10,7 @@ import { resultTitle } from '@/ontobdc/web/plugin/panel/result';
 import { keepListing, listingOf } from '@/ontobdc/shared/adapter/listing-store';
 import { watchAssistantWork } from '@/ontobdc/shared/adapter/assistant-work';
 import { renderOptions } from '@/ontobdc/shared/adapter/message-options';
+import { SUGGEST_ICON } from '@/ontobdc/shared/adapter/menu-icons';
 import { messageNodes } from '@/ontobdc/shared/adapter/message-text';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
 import type { CommandQueueItem } from '@/ontobdc/shared/domain/model/command-queue';
@@ -122,7 +123,12 @@ export default function makeAssistant(): Mountable {
         const button = document.createElement('button');
         button.type = 'button';
         button.className = 'assistant-option';
-        button.textContent = suggestion.label;
+        const icon = document.createElement('span');
+        icon.className = 'assistant-option-icon';
+        icon.innerHTML = SUGGEST_ICON;
+        const label = document.createElement('span');
+        label.textContent = suggestion.label;
+        button.append(icon, label);
         button.title = 'commandLine' in suggestion ? suggestion.commandLine : suggestion.label;
         button.addEventListener('click', () => {
           if ('open' in suggestion) eventBus.publish('presentation.database.item.opened', 'assistant', suggestion.open);

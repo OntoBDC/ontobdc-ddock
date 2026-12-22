@@ -1,7 +1,10 @@
+import type { ToolCallRecord } from '@/ontobdc/tool/domain/model/tool';
 import type {
   PythonCommandRequest,
   PythonCommandResult,
   PythonCommandUtterancesRequest,
+  PythonToolRequest,
+  PythonToolResult,
   PythonCommandUtterancesResult,
   PythonFeatureMessageRequest,
   PythonPackageVersionsRequest,
@@ -222,6 +225,16 @@ type CoreEvents = {
   'presentation.brasidatacenter.utterances.requested': PythonCommandUtterancesRequest;
   'presentation.brasidatacenter.utterances.completed': PythonCommandUtterancesResult;
   'presentation.brasidatacenter.utterances.failed': { requestId: string; message: string };
+  /** Correlated calls of the tools of InfoBIM in the runtime (the catalog, the check of a call, the answer of a command); no container mount involved. */
+  'presentation.assistant.tool.requested': PythonToolRequest;
+  'presentation.assistant.tool.completed': PythonToolResult;
+  'presentation.assistant.tool.failed': { requestId: string; message: string };
+  /** A turn with a language model that may call the tools of InfoBIM: what the person wrote, how it ended, and the question a call that changes the project asks before it runs. */
+  'presentation.assistant.tool.turn.requested': { requestId: string; message: string; language: string; confirmMutations: boolean };
+  'presentation.assistant.tool.turn.answered': { requestId: string; state: string; text: string; calls: ToolCallRecord[] };
+  'presentation.assistant.tool.turn.failed': { requestId: string; message: string };
+  'presentation.assistant.tool.confirmation.requested': { requestId: string; confirmationId: string; name: string; arguments: Record<string, unknown>; argv: string[] };
+  'presentation.assistant.tool.confirmation.answered': { confirmationId: string; allowed: boolean };
   /** Ask the runtime which versions of these packages are installed in it. */
   'presentation.python.packages.requested': PythonPackageVersionsRequest;
   'presentation.python.packages.completed': PythonPackageVersionsResult;

@@ -1,0 +1,107 @@
+statechart:
+  name: StandardToolTurn
+  description: "Statechart for a turn with a language model that may call the tools of InfoBIM, as many times as the limit lets it."
+
+  root state:
+    name: standard_tool_turn
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the message was received."
+          pt-br: "Estado inicial antes de a mensagem ser recebida."
+        transitions:
+          - target: message_received
+            guard: handler.can_transit_to(to_state = ToolTurnStatePort.MESSAGE_RECEIVED)
+            action: handler.perform_state_transition(to_state = ToolTurnStatePort.MESSAGE_RECEIVED)
+
+      - name: message_received
+        label:
+          en: "Message Received"
+          pt-br: "Mensagem Recebida"
+        description:
+          en: "The message has text, and the tools of InfoBIM were read in the language of the person."
+          pt-br: "A mensagem tem texto, e as ferramentas do InfoBIM foram lidas no idioma da pessoa."
+        transitions:
+          - target: tools_chosen_by_description
+            guard: handler.can_transit_to(to_state = ToolTurnStatePort.TOOLS_CHOSEN_BY_DESCRIPTION)
+            action: handler.perform_state_transition(to_state = ToolTurnStatePort.TOOLS_CHOSEN_BY_DESCRIPTION)
+
+      - name: tools_chosen_by_description
+        label:
+          en: "Tools Chosen By Description"
+          pt-br: "Ferramentas Escolhidas pela Descrição"
+        description:
+          en: "The tools were ranked by how close the message is to their descriptions and the other ways they are said."
+          pt-br: "As ferramentas foram ordenadas pela proximidade da mensagem com suas descrições e com as outras formas de dizê-las."
+        transitions:
+          - target: model_asked
+            guard: handler.enough_tools_chosen()
+            action: handler.perform_state_transition(to_state = ToolTurnStatePort.MODEL_ASKED)
+          - target: tools_chosen_by_ontology
+            guard: not handler.enough_tools_chosen()
+            action: handler.perform_state_transition(to_state = ToolTurnStatePort.TOOLS_CHOSEN_BY_ONTOLOGY)
+
+      - name: tools_chosen_by_ontology
+        label:
+          en: "Tools Chosen By Ontology"
+          pt-br: "Ferramentas Escolhidas pela Ontologia"
+        description:
+          en: "The descriptions were not enough to be sure of the tools, so the ways of asking for them in the usage ontology were consulted too."
+          pt-br: "As descrições não bastaram para ter certeza das ferramentas, então as formas de pedi-las na ontologia de uso também foram consultadas."
+        transitions:
+          - target: model_asked
+            guard: handler.can_transit_to(to_state = ToolTurnStatePort.MODEL_ASKED)
+            action: handler.perform_state_transition(to_state = ToolTurnStatePort.MODEL_ASKED)
+
+      - name: model_asked
+        label:
+          en: "Model Asked"
+          pt-br: "Modelo Consultado"
+        description:
+          en: "The model was told of the tools nearest to the message and wrote what it wrote."
+          pt-br: "O modelo foi informado das ferramentas mais próximas da mensagem e escreveu o que escreveu."
+        transitions:
+          - target: tool_called
+            guard: handler.model_asked_for_tools()
+            action: handler.perform_state_transition(to_state = ToolTurnStatePort.TOOL_CALLED)
+          - target: answered
+            guard: not handler.model_asked_for_tools()
+            action: handler.perform_state_transition(to_state = ToolTurnStatePort.ANSWERED)
+
+      - name: tool_called
+        label:
+          en: "Tool Called"
+          pt-br: "Ferramenta Chamada"
+        description:
+          en: "The calls the model asked for were made, or refused, and what came of them was told to the model."
+          pt-br: "As chamadas que o modelo pediu foram feitas, ou recusadas, e o que resultou delas foi dito ao modelo."
+        transitions:
+          - target: model_asked
+            guard: handler.calls_left()
+            action: handler.perform_state_transition(to_state = ToolTurnStatePort.MODEL_ASKED)
+          - target: call_limit_reached
+            guard: not handler.calls_left()
+            action: handler.perform_state_transition(to_state = ToolTurnStatePort.CALL_LIMIT_REACHED)
+
+      - name: answered
+        label:
+          en: "Answered"
+          pt-br: "Respondido"
+        description:
+          en: "The model answered the person without asking for another tool."
+          pt-br: "O modelo respondeu à pessoa sem pedir outra ferramenta."
+        type: final
+
+      - name: call_limit_reached
+        label:
+          en: "Call Limit Reached"
+          pt-br: "Limite de Chamadas Atingido"
+        description:
+          en: "The turn made as many calls as it may and the model was still asking for more."
+          pt-br: "O turno fez todas as chamadas que podia e o modelo continuava pedindo mais."
+        type: final

@@ -2,7 +2,7 @@
 import type { PyodideAPI } from 'pyodide';
 import { MountSession, type RuntimeFs } from './python-mount';
 import { commandForcesPull, commandWritesToMount } from './python-sync';
-import type { PythonCommandUtterancesResult } from '@/ontobdc/shared/domain/model/python-command';
+import { TOOL_OPERATIONS, type PythonCommandUtterancesResult } from '@/ontobdc/shared/domain/model/python-command';
 import type { PythonWorkerRequest, PythonWorkerResponse } from '@/ontobdc/shared/domain/model/python-message';
 import type { PythonLoadStage } from '@/ontobdc/shared/domain/model/python-state';
 
@@ -395,6 +395,41 @@ async function runCommandUtterances(request: Extract<PythonWorkerRequest, { type
   }
 }
 
+/**
+ * The functions of `infobim.toolbox` the page may ask for. Each is pure Python: it reads the commands of InfoBIM or checks a call, and runs none.
+ * The function is the name of a function of the module, and the arguments are set as globals, so nothing the page sends is ever run as code.
+ */
+const RUN_TOOL = `
+import importlib
+getattr(importlib.import_module('infobim.toolbox'), TOOL_OPERATION)(*TOOL_ARGUMENTS)
+`;
+
+async function runTool(request: Extract<PythonWorkerRequest, { type: 'tool' }>): Promise<void> {
+  const { requestId, operation, arguments: toolArguments } = request;
+  try {
+    if (!runtime) throw new Error('Python has not been started by the layout.');
+    if (!(TOOL_OPERATIONS as readonly string[]).includes(operation)) throw new Error(`${operation} is not a function of the tools the page may call.`);
+    const python = await runtime;
+    const args = python.toPy(toolArguments);
+    python.globals.set('TOOL_OPERATION', operation);
+    python.globals.set('TOOL_ARGUMENTS', args);
+    try {
+      const json = String(await python.runPythonAsync(RUN_TOOL));
+      const message: PythonWorkerResponse = { type: 'tool-result', requestId, json };
+      self.postMessage(message);
+    } finally {
+      args.destroy();
+      for (const name of ['TOOL_OPERATION', 'TOOL_ARGUMENTS']) if (python.globals.has(name)) python.globals.delete(name);
+    }
+  } catch (error) {
+    const message: PythonWorkerResponse = {
+      type: 'command-failed', requestId,
+      message: error instanceof Error ? error.message : String(error),
+    };
+    self.postMessage(message);
+  }
+}
+
 /** What the installer of the runtime (micropip, the `pip` of Pyodide) holds, for the packages asked about. */
 const RUN_PACKAGE_VERSIONS = `
 import json
@@ -465,6 +500,8 @@ self.onmessage = ({ data }: MessageEvent<PythonWorkerRequest>) => {
     queue = queue.then(() => runFeatureMessage(data));
   } else if (data.type === 'command-utterances') {
     queue = queue.then(() => runCommandUtterances(data));
+  } else if (data.type === 'tool') {
+    queue = queue.then(() => runTool(data));
   } else if (data.type === 'package-versions') {
     queue = queue.then(() => runPackageVersions(data));
   } else if (data.type === 'invalidate') {

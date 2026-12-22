@@ -61,6 +61,21 @@ export type PythonCommandUtterancesResult = {
   greetings: { greeting: string; offers: string[]; utterance: string }[];
 };
 
+/** The functions of the tools of InfoBIM that the page may call in the runtime (`infobim.toolbox`): nothing else is run on a request. */
+export const TOOL_OPERATIONS = ['tool_catalog', 'prepare_call', 'finish_call'] as const;
+export type PythonToolOperation = (typeof TOOL_OPERATIONS)[number];
+
+/** Asks `infobim.toolbox` for a function: it needs no container mount, it only reads the commands and checks a call. */
+export type PythonToolRequest = {
+  requestId: string;
+  operation: PythonToolOperation;
+  /** What the function is called with. */
+  arguments: (string | number)[];
+};
+
+/** What the function answered: JSON text. */
+export type PythonToolResult = { requestId: string; json: string };
+
 /** An action a message offers, shown as a button: what the ontology says of it, and nothing the code decides. */
 export type FeatureMessageOption = {
   label: string;

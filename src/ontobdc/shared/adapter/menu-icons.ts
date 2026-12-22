@@ -39,6 +39,9 @@ export const NEW_ICON = outline('<path d="M8 3v10M3 8h10"/>');
 /** Two links of a chain: relate. */
 export const RELATE_ICON = outline('<path d="M6.5 9.5l3-3"/><path d="M7 4.5l.8-.8a2.5 2.5 0 0 1 3.5 3.5l-.8.8"/><path d="M9 11.5l-.8.8a2.5 2.5 0 0 1-3.5-3.5l.8-.8"/>');
 
+/** An arrow that turns back on itself, as the suggested replies of a chat have: a suggestion the person can send. */
+export const SUGGEST_ICON = outline('<path d="M2.5 3.5v3a2 2 0 0 0 2 2H13"/><path d="M10.5 5.5 13 8l-2.5 2.5"/>');
+
 /** An arrow leaving a sheet: export. */
 export const EXPORT_ICON = outline('<path d="M9 2.5H4a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h5"/><path d="M7 8h7M11.5 5.5 14 8l-2.5 2.5"/>');
 

@@ -6,7 +6,7 @@ import { commandWritesToMount } from '@/ontobdc/shared/adapter/python-sync';
 import type { PythonWorkerRequest, PythonWorkerResponse } from '@/ontobdc/shared/domain/model/python-message';
 import type { PythonLoadStage } from '@/ontobdc/shared/domain/model/python-state';
 
-type PendingKind = 'command' | 'feature-message' | 'command-utterances' | 'package-versions';
+type PendingKind = 'command' | 'feature-message' | 'command-utterances' | 'package-versions' | 'tool';
 
 const UNAVAILABLE = 'Python is unavailable. Reload the page to start it.';
 /** Why a queued command that a newer identical one replaced is told to have failed: the newer one will give the same answer. */
@@ -38,6 +38,8 @@ export function initPython(): () => void {
       eventBus.publish('presentation.brasidatacenter.message.failed', 'python', { requestId, message });
     } else if (kind === 'command-utterances') {
       eventBus.publish('presentation.brasidatacenter.utterances.failed', 'python', { requestId, message });
+    } else if (kind === 'tool') {
+      eventBus.publish('presentation.assistant.tool.failed', 'python', { requestId, message });
     } else if (kind === 'package-versions') {
       eventBus.publish('presentation.python.packages.failed', 'python', { requestId, message });
     } else {
@@ -147,6 +149,10 @@ export function initPython(): () => void {
       if (!payload) return;
       submit(payload.requestId, `utterances ${payload.language}`, 'command-utterances', () => ({ type: 'command-utterances', ...payload }));
     }),
+    eventBus.subscribe('presentation.assistant.tool.requested', ({ payload }) => {
+      if (!payload) return;
+      submit(payload.requestId, payload.operation, 'tool', () => ({ type: 'tool', ...payload }));
+    }),
     eventBus.subscribe('presentation.python.packages.requested', ({ payload }) => {
       if (!payload) return;
       submit(payload.requestId, payload.packages.join(', '), 'package-versions', () => ({ type: 'package-versions', ...payload }));
@@ -215,6 +221,9 @@ export function initPython(): () => void {
             eventBus.publish('presentation.brasidatacenter.utterances.completed', 'python', {
               requestId: data.requestId, utterances: data.utterances, greetings: data.greetings,
             });
+          } else if (data.type === 'tool-result') {
+            queue.settle(data.requestId, 'done');
+            eventBus.publish('presentation.assistant.tool.completed', 'python', { requestId: data.requestId, json: data.json });
           } else if (data.type === 'package-versions-result') {
             queue.settle(data.requestId, 'done');
             eventBus.publish('presentation.python.packages.completed', 'python', {

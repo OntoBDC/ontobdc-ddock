@@ -11,6 +11,8 @@ import type {
   PythonFeatureMessageResult,
   PythonMount,
   PythonPackageVersionsResult,
+  PythonToolOperation,
+  PythonToolResult,
 } from '@/ontobdc/shared/domain/model/python-command';
 
 /**
@@ -118,6 +120,31 @@ export function runCommandUtterancesQuery(source: string, language: string): Pro
       reject(new Error(event.payload.message));
     });
     eventBus.publish('presentation.brasidatacenter.utterances.requested', source, { requestId, language });
+  });
+}
+
+/**
+ * Call a function of the tools of InfoBIM in the runtime and wait for its correlated reply: the JSON text it answered.
+ * It needs no container: it reads the commands and checks a call, and runs none.
+ */
+export function runToolQuery(source: string, operation: PythonToolOperation, args: (string | number)[]): Promise<PythonToolResult['json']> {
+  const requestId = crypto.randomUUID();
+  return new Promise((resolve, reject) => {
+    const stop = (): void => {
+      unsubscribeCompleted();
+      unsubscribeFailed();
+    };
+    const unsubscribeCompleted = eventBus.subscribe('presentation.assistant.tool.completed', (event) => {
+      if (event.payload?.requestId !== requestId) return;
+      stop();
+      resolve(event.payload.json);
+    });
+    const unsubscribeFailed = eventBus.subscribe('presentation.assistant.tool.failed', (event) => {
+      if (event.payload?.requestId !== requestId) return;
+      stop();
+      reject(new Error(event.payload.message));
+    });
+    eventBus.publish('presentation.assistant.tool.requested', source, { requestId, operation, arguments: args });
   });
 }
 

@@ -138,7 +138,8 @@ function loadExtractor(): Promise<FeatureExtractionPipeline> {
   return request;
 }
 
-async function embed(texts: string[]): Promise<number[][]> {
+/** The texts of a message or of a way of saying, as vectors of unit length, by the model of the application. */
+export async function embed(texts: string[]): Promise<number[][]> {
   const extractor = await loadExtractor();
   const output = await extractor(texts.map((text) => `${PREFIX}${text}`), { pooling: 'mean', normalize: true });
   return output.tolist() as number[][];
