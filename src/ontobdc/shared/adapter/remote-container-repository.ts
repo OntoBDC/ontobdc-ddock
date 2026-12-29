@@ -132,6 +132,16 @@ export class RemoteContainerRepository {
   }
 
   /**
+   * Gives the server a message the assistant did not understand, as the POST of `url` (`/assistant/<project>`) with its text and
+   * language in a JSON body, and answers what the server answers: the messages the assistant is to say among them.
+   */
+  async assistant(url: URL, text: string, language: string): Promise<ServerAnswer> {
+    if (!text.trim()) throw new Error('The assistant of the server needs the text of the message.');
+    if (!language.trim()) throw new Error('The assistant of the server needs the language of the message.');
+    return this.answerOf(await this.send(url, 'POST', 'application/json', { json: { text, language } }), url);
+  }
+
+  /**
    * Sends the file to the server as the POST of `url` says (`/files/<project>?path=<where>`), in the field `file` of a form.
    * Says whether the server took it: a file that is there answers 409, and is left as it was, unless the query of `url` says
    * `overwrite=true`, which replaces it all at once (a folder is never replaced).
