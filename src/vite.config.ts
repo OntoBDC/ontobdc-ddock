@@ -1,7 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath, URL } from 'node:url';
 import { defineConfig } from 'vite';
-import { overrideHtmlPlugin } from './override-html';
+import { overrideHtmlPlugin } from './scripts/override-html';
 
 // The build the service worker caches the files of: a new one drops what the old one kept.
 const BUILD_ID = Date.now().toString(36);
