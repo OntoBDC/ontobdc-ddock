@@ -43,7 +43,7 @@ export class OnAssistantFilesAddRequested {
    * Asks the person for files, or for a photo with the camera, and, with the entity of the active tab as it was when they asked, writes them into the root of
    * the container, refreshes the container so that it knows them, relates each one written to the entity, as the upload and the
    * relation of the explorer do one at a time, and saves the entity once, with all of them. A file that already exists there is left as it is, and is not related: it may be
-   * another file. The assistant is writing, and the screen is dark with a spinner, from the moment the files are picked. A failure is published as the explorer
+   * another file. The screen is dark with a spinner, from the moment the files are picked. A failure is published as the explorer
    * publishes it (`upload.failed`, or `relate.failed` with the file), and what is left of the files is not done.
    *
    * Raises:
@@ -55,8 +55,6 @@ export class OnAssistantFilesAddRequested {
     const picked = this.event.type === PHOTO_ADD_REQUESTED ? await takePhoto() : await pickFiles();
     if (picked.length === 0) return;
 
-    const thinking = crypto.randomUUID();
-    eventBus.publish('presentation.assistant.thinking.started', SOURCE, { id: thinking });
     // The screen is dark, with a spinner, from the moment the files are picked until they are sent, the container is read again and they are related.
     const done = showBusy(translate(this.event.type === PHOTO_ADD_REQUESTED ? 'busy.photo' : 'busy.files'));
     try {
@@ -81,7 +79,6 @@ export class OnAssistantFilesAddRequested {
       }
     } finally {
       done();
-      eventBus.publish('presentation.assistant.thinking.finished', SOURCE, { id: thinking });
     }
   }
 }

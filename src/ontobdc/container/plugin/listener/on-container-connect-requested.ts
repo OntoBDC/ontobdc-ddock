@@ -1,5 +1,5 @@
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
-import { RemoteContainerConnectionMachine } from '@/ontobdc/container/plugin/machine/remote_container_connection/machine';
+import { RemoteContainerConnectionStateTransitionHandler } from '@/ontobdc/container/plugin/machine/remote_container_connection/machine';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 
@@ -36,7 +36,7 @@ export class OnContainerConnectRequested {
     if (!container) return;
 
     try {
-      const machine = new RemoteContainerConnectionMachine({ container });
+      const machine = new RemoteContainerConnectionStateTransitionHandler({ container });
       await machine.execute();
       eventBus.publish('presentation.container.remote.inspect.succeeded', SOURCE, { container, answer: machine.inspection() });
     } catch (error) {

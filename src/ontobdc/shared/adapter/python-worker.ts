@@ -24,19 +24,26 @@ async function readFileList(file: string): Promise<string[]> {
   return files;
 }
 
-/** Where the Python code of the addons is written in the runtime: a folder for each addon, named as the addon is. */
+/** Where what the runtime reads of the addons is written: a folder for each addon, named as the addon is. */
 const ADDONS_DIRECTORY = '/addons';
+/** The file an addon that has Python code has, and the one an addon that has ways of asking for its commands has. */
+const ADDON_CODE = 'ontobdc/__init__.py';
+const ADDON_USAGE = 'ontology/usage/interpretation.ttl';
+/** The folder of the ways of asking of each addon that has them. */
+let addonUsageFolders: string[] = [];
 
 /**
- * Writes the Python code of the addons (`python/addons.json` lists their files) in the runtime and tells OntoBDC where it is,
- * through the environment variable it reads the addons from, so that a command that runs a capability of an addon finds it.
+ * Writes the Python code of the addons and the ways of asking for their commands (`python/addons.json` lists their files) in the
+ * runtime. It tells OntoBDC where the code is, through the environment variable it reads the addons from, so that a command that
+ * runs a capability of an addon finds it, and keeps where the ways of asking are, for the assistant.
  */
 async function installAddons(python: PyodideAPI): Promise<void> {
   const response = await fetch(`${pythonBase}addons.json`, { cache: 'no-store' });
   if (!response.ok) throw new Error(`Unable to load addons.json: HTTP ${response.status}`);
   const addons: unknown = await response.json();
-  if (typeof addons !== 'object' || addons === null || Array.isArray(addons)) throw new Error('addons.json must map each addon to the list of its Python files.');
+  if (typeof addons !== 'object' || addons === null || Array.isArray(addons)) throw new Error('addons.json must map each addon to the list of its files.');
   const folders: string[] = [];
+  const usageFolders: string[] = [];
   const reads: Array<Promise<void>> = [];
   for (const [name, files] of Object.entries(addons)) {
     if (!Array.isArray(files) || !files.every((file) => typeof file === 'string')) throw new Error(`addons.json: the files of ${name} must be a list of strings.`);
@@ -44,14 +51,16 @@ async function installAddons(python: PyodideAPI): Promise<void> {
     for (const file of files as string[]) {
       reads.push(fetch(`${pythonBase}addons/${name}/${file}`, { cache: 'no-store' }).then(async (source) => {
         if (!source.ok) throw new Error(`Unable to load the file ${file} of the addon ${name}: HTTP ${source.status}`);
-        const path = `${ADDONS_DIRECTORY}/${name}/ontobdc/${file}`;
+        const path = `${ADDONS_DIRECTORY}/${name}/${file}`;
         python.FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
         python.FS.writeFile(path, new Uint8Array(await source.arrayBuffer()));
       }));
     }
-    folders.push(`${ADDONS_DIRECTORY}/${name}`);
+    if (files.includes(ADDON_CODE)) folders.push(`${ADDONS_DIRECTORY}/${name}`);
+    if (files.includes(ADDON_USAGE)) usageFolders.push(`${ADDONS_DIRECTORY}/${name}/ontology/usage`);
   }
   await Promise.all(reads);
+  addonUsageFolders = usageFolders;
   if (folders.length === 0) return;
   python.globals.set('ADDON_FOLDERS', folders.join(':'));
   try {
@@ -363,13 +372,17 @@ async function runFeatureMessage(request: Extract<PythonWorkerRequest, { type: '
   }
 }
 
-/** Looks up the usage ontology directly: no container mount, no CWD/argv. */
+/** Looks up the usage ontology, and the one of each addon that has it, directly: no container mount, no CWD/argv. */
 const RUN_COMMAND_UTTERANCES = `
 import json
-from brasidatacenter.tool.adapter.interpretation_usage import greeting_utterances, interpretation_utterances
+from pathlib import Path
+from brasidatacenter.tool.adapter.interpretation_usage import addon_interpretation_utterances, greeting_utterances, interpretation_utterances
 json.dumps({"utterances": [
     {"interpretation": item["interpretation"], "label": item["label"], "commandId": item["command_id"], "commandLine": item["command_line"], "parameters": item["parameters"], "utterance": item["utterance"]}
-    for item in interpretation_utterances(LANGUAGE)
+    for item in [
+        *interpretation_utterances(LANGUAGE),
+        *(item for folder in json.loads(ADDON_USAGE_FOLDERS) for item in addon_interpretation_utterances(LANGUAGE, Path(folder))),
+    ]
 ], "greetings": greeting_utterances(LANGUAGE)})
 `;
 
@@ -379,12 +392,14 @@ async function runCommandUtterances(request: Extract<PythonWorkerRequest, { type
     if (!runtime) throw new Error('Python has not been started by the layout.');
     const python = await runtime;
     python.globals.set('LANGUAGE', language);
+    python.globals.set('ADDON_USAGE_FOLDERS', JSON.stringify(addonUsageFolders));
     try {
       const { utterances, greetings } = JSON.parse(String(await python.runPythonAsync(RUN_COMMAND_UTTERANCES))) as Pick<PythonCommandUtterancesResult, 'utterances' | 'greetings'>;
       const message: PythonWorkerResponse = { type: 'command-utterances-result', requestId, utterances, greetings };
       self.postMessage(message);
     } finally {
       python.globals.delete('LANGUAGE');
+      python.globals.delete('ADDON_USAGE_FOLDERS');
     }
   } catch (error) {
     const message: PythonWorkerResponse = {

@@ -1,9 +1,12 @@
-import type { UserLoginStateValue } from './state';
+import type { ProcessStatePort, StateEvaluatorPort, StateTransitionHandlerPort } from '@/ontobdc/shared/domain/model/worker';
 
-/** What the statechart's guards and actions ask of the machine. */
-export interface UserLoginHandlerPort {
-  /** Whether the machine may go from its current state to this one. */
-  canTransitTo(state: UserLoginStateValue): boolean;
-  /** Records that the machine entered the state. */
-  performStateTransition(state: UserLoginStateValue): void;
+/** Base contract of the states of user_login. */
+export type UserLoginProcessStatePort = ProcessStatePort;
+
+/** Says which state a run of user_login is already in. */
+export type UserLoginStateEvaluatorPort = StateEvaluatorPort<UserLoginProcessStatePort>;
+
+export interface UserLoginStateTransitionHandlerPort extends StateTransitionHandlerPort<UserLoginProcessStatePort> {
+  /** Walks the statechart to a final state. */
+  execute(): Promise<UserLoginProcessStatePort>;
 }

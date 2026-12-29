@@ -1,3 +1,4 @@
+import { helpOf, type CommandHelp } from '@/ontobdc/shared/adapter/command-help';
 import { splitCommandLine } from '@/ontobdc/shared/adapter/command-line';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
@@ -234,6 +235,17 @@ function usage(content: Record_): HTMLElement {
   return body;
 }
 
+/** A help: each command as it is typed, and under it what it does. */
+function helpList(help: CommandHelp): HTMLElement {
+  const list = element('div', 'assistant-card-items');
+  for (const { usage: typed, description } of help.entries) {
+    const item = element('div', 'assistant-card-item');
+    item.append(element('code', 'assistant-card-usage', typed), element('p', 'assistant-card-description', description));
+    list.append(item);
+  }
+  return list;
+}
+
 const UNITS = ['B', 'KB', 'MB', 'GB', 'TB'];
 /** A size in the biggest unit that keeps it above one. */
 function sizeOf(bytes: number): string {
@@ -275,6 +287,7 @@ export function presentCommandResult(commandLine: string, value: Record_, failed
   const card = element('div', 'assistant-card');
   card.dataset.severity = severity;
 
+  const help = failed ? null : helpOf(value);
   const presenter = presenterOf(commandLine);
   const content = isRecord(value.content) ? value.content : undefined;
   // What the command returned when it failed is not what it returns when it works: only the one that worked is presented as such.
@@ -282,10 +295,14 @@ export function presentCommandResult(commandLine: string, value: Record_, failed
 
   const header = element('div', 'assistant-card-header');
   header.append(element('span', 'assistant-card-badge', known(`result.severity.${severity}`, severity)));
-  const heading = presented ? translate(presenter.heading) : text(value.title);
+  const heading = help ? translate('help.heading', { command: help.command }) : presented ? translate(presenter.heading) : text(value.title);
   if (heading) header.append(element('strong', undefined, heading));
   card.append(header);
 
+  if (help) {
+    card.append(helpList(help));
+    return card;
+  }
   if (presented) {
     card.append(presenter.present(content));
     return card;
@@ -297,6 +314,8 @@ export function presentCommandResult(commandLine: string, value: Record_, failed
 
 /** The heading of the answer of a command, in the language of the screen: the one its presentation has, else the title it answered. */
 export function resultHeadingOf(commandLine: string, value: Record_): string {
+  const help = helpOf(value);
+  if (help) return translate('help.heading', { command: help.command });
   const presenter = presenterOf(commandLine);
   return presenter !== undefined && isRecord(value.content) ? translate(presenter.heading) : text(value.title);
 }

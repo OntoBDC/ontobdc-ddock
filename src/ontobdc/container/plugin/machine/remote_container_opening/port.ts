@@ -1,11 +1,14 @@
-import type { RemoteContainerOpeningStateValue } from './state';
+import type { ProcessStatePort, StateEvaluatorPort, StateTransitionHandlerPort } from '@/ontobdc/shared/domain/model/worker';
 
-/** What the statechart's guards and actions ask of the machine. */
-export interface RemoteContainerOpeningHandlerPort {
-  /** Whether the machine may go from its current state to this one. */
-  canTransitTo(state: RemoteContainerOpeningStateValue): boolean;
-  /** Records that the machine entered the state. */
-  performStateTransition(state: RemoteContainerOpeningStateValue): void;
+/** Base contract of the states of remote_container_opening. */
+export type RemoteContainerOpeningProcessStatePort = ProcessStatePort;
+
+/** Says which state a run of remote_container_opening is already in. */
+export type RemoteContainerOpeningStateEvaluatorPort = StateEvaluatorPort<RemoteContainerOpeningProcessStatePort>;
+
+export interface RemoteContainerOpeningStateTransitionHandlerPort extends StateTransitionHandlerPort<RemoteContainerOpeningProcessStatePort> {
+  /** Walks the statechart to a final state. */
+  execute(): Promise<RemoteContainerOpeningProcessStatePort>;
 }
 
 /** What an opening is asked with. */

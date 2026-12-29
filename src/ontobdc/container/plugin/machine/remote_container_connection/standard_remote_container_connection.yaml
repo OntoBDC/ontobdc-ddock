@@ -16,8 +16,10 @@ statechart:
           pt-br: "Estado inicial antes de qualquer preparação."
         transitions:
           - target: remote_container_inspected
-            guard: handler.can_transit_to(to_state = RemoteContainerConnectionStatePort.REMOTE_CONTAINER_INSPECTED)
-            action: handler.perform_state_transition(to_state = RemoteContainerConnectionStatePort.REMOTE_CONTAINER_INSPECTED)
+            guard: handler.can_transit_to(to_state = RemoteContainerConnectionProcessStatePort.REMOTE_CONTAINER_INSPECTED)
+            action: handler.perform_state_transition(to_state = RemoteContainerConnectionProcessStatePort.REMOTE_CONTAINER_INSPECTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = RemoteContainerConnectionProcessStatePort.UNDEFINED, to_state = RemoteContainerConnectionProcessStatePort.REMOTE_CONTAINER_INSPECTED)
 
       - name: remote_container_inspected
         label:

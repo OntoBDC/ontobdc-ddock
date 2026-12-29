@@ -16,8 +16,10 @@ statechart:
           pt-br: "Estado inicial antes da inspeção do arquivo selecionado."
         transitions:
           - target: file_metadata_extracted
-            guard: handler.can_transit_to(to_state = ExplorerFileOpenStatePort.FILE_METADATA_EXTRACTED)
-            action: handler.perform_state_transition(to_state = ExplorerFileOpenStatePort.FILE_METADATA_EXTRACTED)
+            guard: handler.can_transit_to(to_state = ExplorerFileOpenProcessStatePort.FILE_METADATA_EXTRACTED)
+            action: handler.perform_state_transition(to_state = ExplorerFileOpenProcessStatePort.FILE_METADATA_EXTRACTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = ExplorerFileOpenProcessStatePort.UNDEFINED, to_state = ExplorerFileOpenProcessStatePort.FILE_METADATA_EXTRACTED)
 
       - name: file_metadata_extracted
         label:
@@ -28,8 +30,10 @@ statechart:
           pt-br: "O caminho do arquivo foi confirmado e metadados simples do sistema de arquivos, incluindo MIME type e tamanho, foram extraídos."
         transitions:
           - target: file_opening_strategy_found
-            guard: handler.can_transit_to(to_state = ExplorerFileOpenStatePort.FILE_OPENING_STRATEGY_FOUND)
-            action: handler.perform_state_transition(to_state = ExplorerFileOpenStatePort.FILE_OPENING_STRATEGY_FOUND)
+            guard: handler.can_transit_to(to_state = ExplorerFileOpenProcessStatePort.FILE_OPENING_STRATEGY_FOUND)
+            action: handler.perform_state_transition(to_state = ExplorerFileOpenProcessStatePort.FILE_OPENING_STRATEGY_FOUND)
+            contract:
+              - after: handler.validate_state_transition(from_state = ExplorerFileOpenProcessStatePort.FILE_METADATA_EXTRACTED, to_state = ExplorerFileOpenProcessStatePort.FILE_OPENING_STRATEGY_FOUND)
 
       - name: file_opening_strategy_found
         type: final

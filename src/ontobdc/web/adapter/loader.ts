@@ -97,7 +97,6 @@ export class ListenerLoader {
           })
           .catch((error: unknown) => {
             reportException(`Listener ${listener.METADATA.id} failed on ${name}.`, error);
-            // Who is waiting on the event can tell the person: the assistant says it could not answer a message.
             eventBus.publish('presentation.listener.failed', 'listener-loader', {
               listener: listener.METADATA.id,
               event: name,

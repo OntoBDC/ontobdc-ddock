@@ -2,7 +2,7 @@ import { ContainerFileRepository } from '@/ontobdc/shared/adapter/container-file
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import { Runtime } from '@/ontobdc/shared/adapter/runtime';
 import { openContainer, workspaceContainerSource } from '@/ontobdc/shared/adapter/container-source';
-import { NewContainerMachine } from '@/ontobdc/container/plugin/machine/new_container/machine';
+import { NewContainerStateTransitionHandler } from '@/ontobdc/container/plugin/machine/new_container/machine';
 import { ContainerCreationCancelledError } from '@/ontobdc/shared/domain/exception/container-creation';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
@@ -49,7 +49,7 @@ export class OnContainerNewRequested {
     }
 
     try {
-      const machine = new NewContainerMachine(this.request);
+      const machine = new NewContainerStateTransitionHandler(this.request);
       await machine.execute();
 
       const root = machine.rootFolder();

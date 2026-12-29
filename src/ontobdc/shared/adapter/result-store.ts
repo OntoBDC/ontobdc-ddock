@@ -1,3 +1,5 @@
+import { helpOf } from '@/ontobdc/shared/adapter/command-help';
+import { splitCommandLine } from '@/ontobdc/shared/adapter/command-line';
 import type { Json } from '@/ontobdc/shared/domain/model/command-execution';
 
 /** The kinds of answer of `context --entity <term> --describe`: the facade of the entity, the definition of its IFC class, or what the ontologies call the term. */
@@ -17,9 +19,15 @@ function valuesIn(value: unknown): number {
   return value === null || value === undefined ? 0 : 1;
 }
 
+/** Whether the command inspects the container; with `--entity` it inspects an entity of it. */
+function inspectsContainer(commandLine: string): boolean {
+  const words = splitCommandLine(commandLine);
+  return words[1] === 'container' && words.includes('--inspect') && !words.includes('--entity');
+}
+
 /**
- * The answer as a result to read in a tab, when it is one: the description of a term always is, and any other answer is when it is
- * large, which is when its content holds more than twelve values.
+ * The answer as a result to read in a tab, when it is one: the description of a term, the inspection of the container and a help always are,
+ * whatever their size, and any other answer is when it is large, which is when its content holds more than twelve values.
  */
 export function resultOf(commandLine: string, answer: Json): TabResult | null {
   if (!isRecord(answer) || !isRecord(answer.content)) return null;
@@ -29,7 +37,7 @@ export function resultOf(commandLine: string, answer: Json): TabResult | null {
     if (!term) throw new Error(`The answer of «${commandLine}» is a description, and neither it nor the command says of which term.`);
     return { commandLine, answer, term };
   }
-  return valuesIn(answer.content) > LARGE_ANSWER_VALUES ? { commandLine, answer, term: null } : null;
+  return inspectsContainer(commandLine) || helpOf(answer) !== null || valuesIn(answer.content) > LARGE_ANSWER_VALUES ? { commandLine, answer, term: null } : null;
 }
 
 const kept = new Map<string, TabResult>();

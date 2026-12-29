@@ -1,11 +1,14 @@
-import type { SetUpEntityFacadeStateValue } from './state';
+import type { ProcessStatePort, StateEvaluatorPort, StateTransitionHandlerPort } from '@/ontobdc/shared/domain/model/worker';
 
-/** What the statechart's guards and actions ask of the machine. */
-export interface SetUpEntityFacadeHandlerPort {
-  /** Whether the machine may go from its current state to this one. */
-  canTransitTo(state: SetUpEntityFacadeStateValue): boolean;
-  /** Records that the machine entered the state. */
-  performStateTransition(state: SetUpEntityFacadeStateValue): void;
+/** Base contract of the states of set_up_entity_facade. */
+export type SetUpEntityFacadeProcessStatePort = ProcessStatePort;
+
+/** Says which state a run of set_up_entity_facade is already in. */
+export type SetUpEntityFacadeStateEvaluatorPort = StateEvaluatorPort<SetUpEntityFacadeProcessStatePort>;
+
+export interface SetUpEntityFacadeStateTransitionHandlerPort extends StateTransitionHandlerPort<SetUpEntityFacadeProcessStatePort> {
+  /** Walks the statechart to a final state. */
+  execute(): Promise<SetUpEntityFacadeProcessStatePort>;
 }
 
 /** What setting up the entity facade is asked with. */

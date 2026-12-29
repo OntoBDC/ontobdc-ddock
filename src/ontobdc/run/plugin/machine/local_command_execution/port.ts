@@ -1,13 +1,15 @@
-import type { LocalCommandExecutionStateValue } from './state';
+import type { ProcessStatePort, StateEvaluatorPort, StateTransitionHandlerPort } from '@/ontobdc/shared/domain/model/worker';
+import type { CommandExecutionResult } from '@/ontobdc/shared/domain/model/command-execution';
 
-/** What the statechart's guards and actions ask of the machine. */
-export interface LocalCommandExecutionHandlerPort {
-  /** Whether the statechart has a transition from the current state to this one. */
-  canTransitTo(state: LocalCommandExecutionStateValue): boolean;
-  /** Records that the machine entered the state. */
-  performStateTransition(state: LocalCommandExecutionStateValue): void;
-  /** Whether the run left a result that says it worked; the adapter decided that, not the machine. */
-  resultSucceeded(): boolean;
+/** Base contract of the states of local_command_execution. */
+export type LocalCommandExecutionProcessStatePort = ProcessStatePort;
+
+/** Says which state a run of local_command_execution is already in. */
+export type LocalCommandExecutionStateEvaluatorPort = StateEvaluatorPort<LocalCommandExecutionProcessStatePort>;
+
+export interface LocalCommandExecutionStateTransitionHandlerPort extends StateTransitionHandlerPort<LocalCommandExecutionProcessStatePort> {
+  /** Walks the statechart to a final state. */
+  execute(): Promise<LocalCommandExecutionOutcome>;
 }
 
 /** What running a command is asked with. */
@@ -18,3 +20,6 @@ export type LocalCommandExecutionRequest = {
   /** `none` for a command that needs no container (it reads only what the ontologies hold): it runs in an empty directory when none is open. */
   container?: 'none';
 };
+
+/** How running a command ended: the state it reached and what the command answered. */
+export type LocalCommandExecutionOutcome = { state: LocalCommandExecutionProcessStatePort; result: CommandExecutionResult };

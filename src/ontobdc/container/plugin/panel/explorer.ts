@@ -53,17 +53,20 @@ const ITEM_MENU: Record<ExplorerGroupId, ActionMenuTable> = {
  */
 const OPEN_ORIGINAL: ActionMenuOption = { id: 'open-original', label: 'explorer.menu.openOriginal', icon: OPEN_ICON, event: 'presentation.explorer.file.original.requested' };
 
-/** The actions of a group, in the order its ⋯ menu shows them; a group with none shows no ⋯. */
+/** The actions of a group, in the order its ⋯ menu shows them. */
 const GROUP_MENU: Record<ExplorerGroupId, ActionMenuTable> = {
   files: [
     { id: 'new-folder', label: 'explorer.menu.newFolder', icon: NEW_FOLDER_ICON, event: 'presentation.explorer.folder.create.requested' },
     { id: 'upload', label: 'explorer.menu.upload', icon: UPLOAD_ICON, event: 'presentation.explorer.file.upload.requested' },
     { id: 'refresh', label: 'explorer.menu.refresh', icon: REFRESH_ICON, event: 'presentation.container.refresh.requested' },
   ],
-  tags: [],
+  tags: [
+    { id: 'refresh', label: 'explorer.menu.refresh', icon: REFRESH_ICON, event: 'presentation.container.refresh.requested' },
+  ],
   // The only thing the history makes is a day.
   history: [
     { id: 'new', label: 'database.menu.new', icon: NEW_ICON, event: 'presentation.entity.new.requested' },
+    { id: 'refresh', label: 'explorer.menu.refresh', icon: REFRESH_ICON, event: 'presentation.container.refresh.requested' },
   ],
 };
 
@@ -399,19 +402,17 @@ export default function makeExplorer(): Mountable {
     }
 
     const menu = GROUP_MENU[group.id];
-    if (menu.length > 0) {
-      const more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'tree-group-more';
-      more.dataset.group = group.id;
-      more.setAttribute('aria-label', translate('explorer.files.actions'));
-      more.addEventListener('click', (event) => {
-        event.stopPropagation();
-        if (moreMenu.isOpen()) { moreMenu.close(); return; }
-        moreMenu.show(more, menu, group.id === 'history' ? { entityType: DAY_ENTITY_TYPE, values: { date: todayAsDate() } } : { path: '' });
-      });
-      summary.appendChild(more);
-    }
+    const more = document.createElement('button');
+    more.type = 'button';
+    more.className = 'tree-group-more';
+    more.dataset.group = group.id;
+    more.setAttribute('aria-label', translate('database.group.actions', { group: translate(group.label) }));
+    more.addEventListener('click', (event) => {
+      event.stopPropagation();
+      if (moreMenu.isOpen()) { moreMenu.close(); return; }
+      moreMenu.show(more, menu, group.id === 'history' ? { entityType: DAY_ENTITY_TYPE, values: { date: todayAsDate() } } : { path: '' });
+    });
+    summary.appendChild(more);
     section.appendChild(summary);
 
     summary.addEventListener('click', (event) => {

@@ -1,0 +1,92 @@
+statechart:
+  name: StandardAssistantCommandTurn
+  label:
+    en: "Assistant Command Turn"
+    pt-br: "Turno de Comando do Assistente"
+  description:
+    en: "Receive a command the person wrote to the assistant, run it, and keep its help when it fails."
+    pt-br: "Recebe um comando que a pessoa escreveu ao assistente, executa-o, e guarda a ajuda quando falha."
+
+  root state:
+    name: standard_assistant_command_turn
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the message is received."
+          pt-br: "Estado inicial antes de a mensagem ser recebida."
+        transitions:
+          - target: message_received
+            guard: handler.can_transit_to(to_state = AssistantCommandTurnProcessStatePort.MESSAGE_RECEIVED)
+            action: handler.perform_state_transition(to_state = AssistantCommandTurnProcessStatePort.MESSAGE_RECEIVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantCommandTurnProcessStatePort.UNDEFINED, to_state = AssistantCommandTurnProcessStatePort.MESSAGE_RECEIVED)
+
+      - name: message_received
+        label:
+          en: "Message Received"
+          pt-br: "Mensagem Recebida"
+        description:
+          en: "The message has text, and the language of the person is known."
+          pt-br: "A mensagem tem texto, e o idioma da pessoa é conhecido."
+        transitions:
+          - target: command_identified
+            guard: handler.can_transit_to(to_state = AssistantCommandTurnProcessStatePort.COMMAND_IDENTIFIED)
+            action: handler.perform_state_transition(to_state = AssistantCommandTurnProcessStatePort.COMMAND_IDENTIFIED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantCommandTurnProcessStatePort.MESSAGE_RECEIVED, to_state = AssistantCommandTurnProcessStatePort.COMMAND_IDENTIFIED)
+
+      - name: command_identified
+        label:
+          en: "Command Identified"
+          pt-br: "Comando Identificado"
+        description:
+          en: "The message is a command of a program the runtime runs."
+          pt-br: "A mensagem é um comando de um programa que o runtime executa."
+        transitions:
+          - target: command_executed
+            guard: handler.can_transit_to(to_state = AssistantCommandTurnProcessStatePort.COMMAND_EXECUTED)
+            action: handler.perform_state_transition(to_state = AssistantCommandTurnProcessStatePort.COMMAND_EXECUTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantCommandTurnProcessStatePort.COMMAND_IDENTIFIED, to_state = AssistantCommandTurnProcessStatePort.COMMAND_EXECUTED)
+
+      - name: command_executed
+        label:
+          en: "Command Executed"
+          pt-br: "Comando Executado"
+        description:
+          en: "The command ran and its answer was recorded, without being shown yet."
+          pt-br: "O comando rodou e a resposta foi registrada, ainda sem ser mostrada."
+        transitions:
+          - target: command_finished_successfully
+            guard: handler.can_transit_to(to_state = AssistantCommandTurnProcessStatePort.COMMAND_FINISHED_SUCCESSFULLY)
+            action: handler.perform_state_transition(to_state = AssistantCommandTurnProcessStatePort.COMMAND_FINISHED_SUCCESSFULLY)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantCommandTurnProcessStatePort.COMMAND_EXECUTED, to_state = AssistantCommandTurnProcessStatePort.COMMAND_FINISHED_SUCCESSFULLY)
+          - target: command_help_shown
+            guard: handler.can_transit_to(to_state = AssistantCommandTurnProcessStatePort.COMMAND_HELP_SHOWN)
+            action: handler.perform_state_transition(to_state = AssistantCommandTurnProcessStatePort.COMMAND_HELP_SHOWN)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantCommandTurnProcessStatePort.COMMAND_EXECUTED, to_state = AssistantCommandTurnProcessStatePort.COMMAND_HELP_SHOWN)
+
+      - name: command_finished_successfully
+        label:
+          en: "Command Finished Successfully"
+          pt-br: "Comando Concluído com Sucesso"
+        description:
+          en: "The recorded result says the command worked."
+          pt-br: "O resultado registrado diz que o comando funcionou."
+        type: final
+
+      - name: command_help_shown
+        label:
+          en: "Command Help Shown"
+          pt-br: "Ajuda do Comando Mostrada"
+        description:
+          en: "The command did not work, and its own help is what the turn leaves to show."
+          pt-br: "O comando não funcionou, e a ajuda dele é o que o turno deixa para mostrar."
+        type: final

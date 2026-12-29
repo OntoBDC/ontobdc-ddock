@@ -1,5 +1,6 @@
 import { createDockview, themeLight, themeVisualStudio } from 'dockview';
 import { bottomTabs } from '@/ontobdc/shared/adapter/bottom-tabs';
+import { isRemoteContainerOpen } from '@/ontobdc/shared/adapter/remote-jobs';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { getTheme, onThemeChange } from '@/ontobdc/shared/adapter/theme';
 import { createDockComponentFactory, observePanelClosures, type PanelFactory } from '@/ontobdc/shared/adapter/view';
@@ -24,6 +25,7 @@ export function initBottom(coreFactories: Record<string, PanelFactory>): () => v
     const unsubscribeClosures = observePanelClosures(dockview, 'bottom');
     const unsubscribeOpenRequests = eventBus.subscribe('presentation.main.panel.open.requested', ({ payload }) => {
       if (payload?.container !== 'bottom') return;
+      if (payload.id === 'jobs' && !isRemoteContainerOpen()) return;
       const existing = dockview.getPanel(payload.id);
       if (existing) {
         existing.api.setActive();
@@ -53,6 +55,20 @@ export function initBottom(coreFactories: Record<string, PanelFactory>): () => v
       });
     });
 
+    // The jobs are the ones of the server: their tab is there only while a container of a server is open.
+    const followContainer = (): void => {
+      const panel = dockview.getPanel('jobs');
+      if (!isRemoteContainerOpen()) panel?.api.close();
+      else if (!panel) dockview.addPanel({ id: 'jobs', component: 'jobs', title: translate('jobs.tab'), inactive: true });
+    };
+    const unsubscribeContainer = [
+      eventBus.subscribe('presentation.container.local.opened', followContainer),
+      eventBus.subscribe('presentation.container.remote.opened', followContainer),
+      eventBus.subscribe('presentation.container.state.reported', followContainer),
+      eventBus.subscribe('presentation.container.updated', followContainer),
+    ];
+    followContainer();
+
     const unsubscribeTheme = onThemeChange((theme) => {
       dockview.updateOptions({ theme: theme === 'light' ? themeLight : themeVisualStudio });
     });
@@ -60,6 +76,7 @@ export function initBottom(coreFactories: Record<string, PanelFactory>): () => v
       dockview.getPanel('debug')?.api.setTitle(translate('events.tab'));
       dockview.getPanel('terminal')?.api.setTitle(translate('terminal.tab'));
       dockview.getPanel('queue')?.api.setTitle(translate('queue.tab'));
+      dockview.getPanel('jobs')?.api.setTitle(translate('jobs.tab'));
       for (const tab of addonTabs) dockview.getPanel(tab.id)?.api.setTitle(translate(tab.title));
     });
     disposeBottom = () => {
@@ -68,6 +85,7 @@ export function initBottom(coreFactories: Record<string, PanelFactory>): () => v
       unsubscribeTheme();
       unsubscribeLocale();
       unsubscribeReopening();
+      unsubscribeContainer.forEach((stop) => stop());
       dockview.dispose();
     };
   });

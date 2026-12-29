@@ -9,6 +9,9 @@ const watching = new WeakMap<HTMLElement, () => void>();
 /** Separates the values that a list field holds. */
 const SEPARATOR = '|';
 
+/** The visualization of a field that holds the image itself: its cell shows the image, not the text of it. */
+const SERIALIZED_IMAGE = 'http://datacenter.app.br/ontology/tool/ontobdc/facade/ns.ttl#SerializedImage';
+
 /** The facade of the resources the field points to exposes a title. */
 const titled = (field: FacadeField): boolean => field.resource_facade?.fields.some((resource) => resource.identifier === 'title') === true;
 
@@ -17,7 +20,8 @@ const titled = (field: FacadeField): boolean => field.resource_facade?.fields.so
  * the entity tab does: a list field (`multivalued`) is split at `|`, and a
  * field whose facade has a resource facade with a `title` shows each value by
  * the title of its resource (for a document, the name of its file). The values
- * of a cell are shown separated by commas, and the whole text is its tooltip.
+ * of a cell are shown separated by commas, and the whole text is its tooltip. A
+ * field that holds a serialized image shows the image.
  */
 export class TableResourceFieldsResolvedCapability {
   static readonly METADATA: CapabilityMetadata = {
@@ -29,7 +33,26 @@ export class TableResourceFieldsResolvedCapability {
     const { panel, facade } = tableAndFacade(context);
     const handled = facade.fields.filter((field) => field.multivalued === true || titled(field));
 
+    const images = facade.fields.filter((field) => field.alternative_visualization?.iri === SERIALIZED_IMAGE);
+
     await keepApplied(panel, watching, () => {
+      for (const field of images) {
+        for (const cell of bodyCells(panel, field.identifier)) {
+          // Drawn once; a cell drawn again by the table has its text or its input back.
+          const text = cell.querySelector<HTMLInputElement>('.cell-input')?.value ?? cell.querySelector<HTMLElement>('.cell')?.textContent;
+          if (text === undefined || text === null) continue;
+          if (text === '') {
+            cell.className = 'entity-empty';
+            cell.textContent = '-';
+            continue;
+          }
+          const image = document.createElement('img');
+          image.className = 'cell-photo';
+          image.src = text;
+          image.alt = '';
+          cell.replaceChildren(image);
+        }
+      }
       for (const field of handled) {
         for (const cell of bodyCells(panel, field.identifier)) {
           const box = cell.querySelector<HTMLElement>('.cell');
@@ -49,7 +72,7 @@ export class TableResourceFieldsResolvedCapability {
     context.etl.write(GROUP_TABLE_MACHINE, context.requestId, context.state, {
       phase: 'done',
       entity: { id: context.parameters.id, panelId: context.parameters.panelId },
-      result: { fields: handled.map((field) => field.identifier) },
+      result: { fields: [...handled, ...images].map((field) => field.identifier) },
     });
   }
 }

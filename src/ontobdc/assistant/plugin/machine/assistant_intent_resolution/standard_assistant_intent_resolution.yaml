@@ -1,0 +1,125 @@
+statechart:
+  name: StandardAssistantIntentResolution
+  label:
+    en: "Assistant Intent Resolution"
+    pt-br: "Resolução de Intenção do Assistente"
+  description:
+    en: "Read a natural language prompt of the person, score it against the descriptions of the CLI command catalog, and either run the command it means, show the commands it may mean, or say that nothing matched."
+    pt-br: "Lê um prompt em linguagem natural da pessoa, pontua-o contra as descrições do catálogo de comandos da CLI, e ou executa o comando que ele significa, mostra os comandos que ele pode significar, ou diz que nada coincidiu."
+
+  root state:
+    name: standard_assistant_intent_resolution
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the prompt is received."
+          pt-br: "Estado inicial antes de o prompt ser recebido."
+        transitions:
+          - target: prompt_received
+            guard: handler.can_transit_to(to_state = AssistantIntentResolutionProcessStatePort.PROMPT_RECEIVED)
+            action: handler.perform_state_transition(to_state = AssistantIntentResolutionProcessStatePort.PROMPT_RECEIVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantIntentResolutionProcessStatePort.UNDEFINED, to_state = AssistantIntentResolutionProcessStatePort.PROMPT_RECEIVED)
+
+      - name: prompt_received
+        label:
+          en: "Prompt Received"
+          pt-br: "Prompt Recebido"
+        description:
+          en: "The prompt has text, and the language of the person is known."
+          pt-br: "O prompt tem texto, e o idioma da pessoa é conhecido."
+        transitions:
+          - target: candidates_prepared
+            guard: handler.can_transit_to(to_state = AssistantIntentResolutionProcessStatePort.CANDIDATES_PREPARED)
+            action: handler.perform_state_transition(to_state = AssistantIntentResolutionProcessStatePort.CANDIDATES_PREPARED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantIntentResolutionProcessStatePort.PROMPT_RECEIVED, to_state = AssistantIntentResolutionProcessStatePort.CANDIDATES_PREPARED)
+
+      - name: candidates_prepared
+        label:
+          en: "Candidates Prepared"
+          pt-br: "Candidatos Preparados"
+        description:
+          en: "The commands of the CLI catalog are loaded, each with the description the prompt is scored against."
+          pt-br: "Os comandos do catálogo da CLI estão carregados, cada um com a descrição contra a qual o prompt é pontuado."
+        transitions:
+          - target: candidates_scored
+            guard: handler.can_transit_to(to_state = AssistantIntentResolutionProcessStatePort.CANDIDATES_SCORED)
+            action: handler.perform_state_transition(to_state = AssistantIntentResolutionProcessStatePort.CANDIDATES_SCORED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantIntentResolutionProcessStatePort.CANDIDATES_PREPARED, to_state = AssistantIntentResolutionProcessStatePort.CANDIDATES_SCORED)
+
+      - name: candidates_scored
+        label:
+          en: "Candidates Scored"
+          pt-br: "Candidatos Pontuados"
+        description:
+          en: "The prompt was scored against the catalog descriptions, and either a command reached the minimum or none did."
+          pt-br: "O prompt foi pontuado contra as descrições do catálogo, e ou um comando alcançou o mínimo ou nenhum alcançou."
+        transitions:
+          - target: commands_resolved
+            guard: handler.can_transit_to(to_state = AssistantIntentResolutionProcessStatePort.COMMANDS_RESOLVED)
+            action: handler.perform_state_transition(to_state = AssistantIntentResolutionProcessStatePort.COMMANDS_RESOLVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantIntentResolutionProcessStatePort.CANDIDATES_SCORED, to_state = AssistantIntentResolutionProcessStatePort.COMMANDS_RESOLVED)
+          - target: intent_unmatched
+            guard: handler.can_transit_to(to_state = AssistantIntentResolutionProcessStatePort.INTENT_UNMATCHED)
+            action: handler.perform_state_transition(to_state = AssistantIntentResolutionProcessStatePort.INTENT_UNMATCHED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantIntentResolutionProcessStatePort.CANDIDATES_SCORED, to_state = AssistantIntentResolutionProcessStatePort.INTENT_UNMATCHED)
+
+      - name: commands_resolved
+        label:
+          en: "Commands Resolved"
+          pt-br: "Comandos Resolvidos"
+        description:
+          en: "The scored commands were turned into lines, and the cosine rules said whether one runs, which buttons to show, or that nothing remains."
+          pt-br: "Os comandos pontuados foram transformados em linhas, e as regras do cosseno disseram se um corre, quais botões mostrar, ou que nada restou."
+        transitions:
+          - target: intent_executed
+            guard: handler.can_transit_to(to_state = AssistantIntentResolutionProcessStatePort.INTENT_EXECUTED)
+            action: handler.perform_state_transition(to_state = AssistantIntentResolutionProcessStatePort.INTENT_EXECUTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantIntentResolutionProcessStatePort.COMMANDS_RESOLVED, to_state = AssistantIntentResolutionProcessStatePort.INTENT_EXECUTED)
+          - target: suggestions_shown
+            guard: handler.can_transit_to(to_state = AssistantIntentResolutionProcessStatePort.SUGGESTIONS_SHOWN)
+            action: handler.perform_state_transition(to_state = AssistantIntentResolutionProcessStatePort.SUGGESTIONS_SHOWN)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantIntentResolutionProcessStatePort.COMMANDS_RESOLVED, to_state = AssistantIntentResolutionProcessStatePort.SUGGESTIONS_SHOWN)
+          - target: intent_unmatched
+            guard: handler.can_transit_to(to_state = AssistantIntentResolutionProcessStatePort.INTENT_UNMATCHED)
+            action: handler.perform_state_transition(to_state = AssistantIntentResolutionProcessStatePort.INTENT_UNMATCHED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantIntentResolutionProcessStatePort.COMMANDS_RESOLVED, to_state = AssistantIntentResolutionProcessStatePort.INTENT_UNMATCHED)
+
+      - name: intent_executed
+        label:
+          en: "Intent Executed"
+          pt-br: "Intenção Executada"
+        description:
+          en: "Exactly one command reached the auto-execute score with a complete line, and that line was sent as if the person had written it."
+          pt-br: "Exatamente um comando alcançou a pontuação de execução automática com uma linha completa, e essa linha foi enviada como se a pessoa a tivesse escrito."
+        type: final
+
+      - name: suggestions_shown
+        label:
+          en: "Suggestions Shown"
+          pt-br: "Sugestões Mostradas"
+        description:
+          en: "The assistant answered with the catalog commands the prompt may mean, as buttons."
+          pt-br: "O assistente respondeu com os comandos do catálogo que o prompt pode significar, como botões."
+        type: final
+
+      - name: intent_unmatched
+        label:
+          en: "Intent Unmatched"
+          pt-br: "Intenção Sem Correspondência"
+        description:
+          en: "No catalog command reached the minimum score, or no valid suggestion remained, so the prompt is left to whoever listens for an unmatched intent."
+          pt-br: "Nenhum comando do catálogo alcançou a pontuação mínima, ou nenhuma sugestão válida restou, então o prompt fica para quem escuta uma intenção sem correspondência."
+        type: final

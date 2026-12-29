@@ -7,7 +7,7 @@ export type NamedCall = {
   negated: boolean;
 };
 
-type Transition = { target: string; guard?: NamedCall; actions?: NamedCall[] };
+type Transition = { target: string; guard?: NamedCall; actions?: NamedCall[]; contract?: NamedCall[] };
 type StateNode = {
   type?: 'final';
   meta: { label: Record<string, string>; description: Record<string, string> };
@@ -46,6 +46,15 @@ export function parseCall(expression: string): NamedCall {
   }
   return { type: match[2], params, negated: Boolean(match[1]) };
 }
+
+/** The `contract` of a transition: a list of `after:` checks. Any other shape fails. */
+const contractOf = (value: unknown, where: string): NamedCall[] => {
+  if (!Array.isArray(value) || value.length === 0) return fail(`${where}: the contract must be a list of checks.`);
+  return value.map((check) => {
+    if (!isRecord(check) || typeof check.after !== 'string' || Object.keys(check).length !== 1) return fail(`${where}: a check of a contract is one "after".`);
+    return parseCall(check.after);
+  });
+};
 
 const text = (value: unknown, where: string): Record<string, string> => {
   if (value === undefined) return {};
@@ -92,6 +101,7 @@ export function convertStatechart(source: string): StatechartConfig {
             target: transition.target,
             ...(typeof transition.guard === 'string' ? { guard: parseCall(transition.guard) } : {}),
             ...(typeof transition.action === 'string' ? { actions: [parseCall(transition.action)] } : {}),
+            ...(transition.contract !== undefined ? { contract: contractOf(transition.contract, `state ${name}`) } : {}),
           };
         }),
       };

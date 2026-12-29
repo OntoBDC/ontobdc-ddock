@@ -16,8 +16,10 @@ statechart:
           pt-br: "Estado inicial antes de qualquer preparação."
         transitions:
           - target: storage_root_defined
-            guard: handler.can_transit_to(to_state = NewContainerStatePort.STORAGE_ROOT_DEFINED)
-            action: handler.perform_state_transition(to_state = NewContainerStatePort.STORAGE_ROOT_DEFINED)
+            guard: handler.can_transit_to(to_state = NewContainerProcessStatePort.STORAGE_ROOT_DEFINED)
+            action: handler.perform_state_transition(to_state = NewContainerProcessStatePort.STORAGE_ROOT_DEFINED)
+            contract:
+              - after: handler.validate_state_transition(from_state = NewContainerProcessStatePort.UNDEFINED, to_state = NewContainerProcessStatePort.STORAGE_ROOT_DEFINED)
 
       - name: storage_root_defined
         label:
@@ -28,8 +30,10 @@ statechart:
           pt-br: "A pasta que é a raiz do espaço de trabalho foi escolhida e é a candidata em que os próximos estados trabalham."
         transitions:
           - target: workspace_container_created
-            guard: handler.can_transit_to(to_state = NewContainerStatePort.WORKSPACE_CONTAINER_CREATED)
-            action: handler.perform_state_transition(to_state = NewContainerStatePort.WORKSPACE_CONTAINER_CREATED)
+            guard: handler.can_transit_to(to_state = NewContainerProcessStatePort.WORKSPACE_CONTAINER_CREATED)
+            action: handler.perform_state_transition(to_state = NewContainerProcessStatePort.WORKSPACE_CONTAINER_CREATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = NewContainerProcessStatePort.STORAGE_ROOT_DEFINED, to_state = NewContainerProcessStatePort.WORKSPACE_CONTAINER_CREATED)
 
       - name: workspace_container_created
         label:
@@ -40,8 +44,10 @@ statechart:
           pt-br: "A pasta do contêiner está na listagem do espaço de trabalho."
         transitions:
           - target: workspace_container_healthy
-            guard: handler.can_transit_to(to_state = NewContainerStatePort.WORKSPACE_CONTAINER_HEALTHY)
-            action: handler.perform_state_transition(to_state = NewContainerStatePort.WORKSPACE_CONTAINER_HEALTHY)
+            guard: handler.can_transit_to(to_state = NewContainerProcessStatePort.WORKSPACE_CONTAINER_HEALTHY)
+            action: handler.perform_state_transition(to_state = NewContainerProcessStatePort.WORKSPACE_CONTAINER_HEALTHY)
+            contract:
+              - after: handler.validate_state_transition(from_state = NewContainerProcessStatePort.WORKSPACE_CONTAINER_CREATED, to_state = NewContainerProcessStatePort.WORKSPACE_CONTAINER_HEALTHY)
 
       - name: workspace_container_healthy
         label:

@@ -1,7 +1,7 @@
 import type { AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
-import { SetUpGroupTableMachine } from '@/ontobdc/web/plugin/machine/set_up_group_table/machine';
+import { SetUpGroupTableStateTransitionHandler } from '@/ontobdc/web/plugin/machine/set_up_group_table/machine';
 
 const TABLE_OPENED = 'presentation.main.panel.table.opened';
 
@@ -25,7 +25,7 @@ export class OnPanelTableOpened {
     const request = this.event.payload;
     if (!request?.group || !request.panelId) throw new Error('The opened table panel carries no group or panel id.');
     try {
-      await new SetUpGroupTableMachine({ id: request.group, panelId: request.panelId }).execute();
+      await new SetUpGroupTableStateTransitionHandler({ id: request.group, panelId: request.panelId }).execute();
     } finally {
       // Whatever came of the setup, the tab is no longer waiting for it: a failure is told by the error, not by a spinner that never ends.
       const panel = document.getElementById(request.panelId);

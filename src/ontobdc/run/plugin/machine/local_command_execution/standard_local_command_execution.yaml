@@ -16,8 +16,10 @@ statechart:
           pt-br: "Estado inicial antes de o comando ser recebido."
         transitions:
           - target: command_received
-            guard: handler.can_transit_to(to_state = LocalCommandExecutionStatePort.COMMAND_RECEIVED)
-            action: handler.perform_state_transition(to_state = LocalCommandExecutionStatePort.COMMAND_RECEIVED)
+            guard: handler.can_transit_to(to_state = LocalCommandExecutionProcessStatePort.COMMAND_RECEIVED)
+            action: handler.perform_state_transition(to_state = LocalCommandExecutionProcessStatePort.COMMAND_RECEIVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = LocalCommandExecutionProcessStatePort.UNDEFINED, to_state = LocalCommandExecutionProcessStatePort.COMMAND_RECEIVED)
 
       - name: command_received
         label:
@@ -28,8 +30,10 @@ statechart:
           pt-br: "O comando foi aceito: é um comando do ontobdc e pode ser executado."
         transitions:
           - target: command_runnable_on_pyodide
-            guard: handler.can_transit_to(to_state = LocalCommandExecutionStatePort.COMMAND_RUNNABLE_ON_PYODIDE)
-            action: handler.perform_state_transition(to_state = LocalCommandExecutionStatePort.COMMAND_RUNNABLE_ON_PYODIDE)
+            guard: handler.can_transit_to(to_state = LocalCommandExecutionProcessStatePort.COMMAND_RUNNABLE_ON_PYODIDE)
+            action: handler.perform_state_transition(to_state = LocalCommandExecutionProcessStatePort.COMMAND_RUNNABLE_ON_PYODIDE)
+            contract:
+              - after: handler.validate_state_transition(from_state = LocalCommandExecutionProcessStatePort.COMMAND_RECEIVED, to_state = LocalCommandExecutionProcessStatePort.COMMAND_RUNNABLE_ON_PYODIDE)
 
       - name: command_runnable_on_pyodide
         label:
@@ -40,11 +44,15 @@ statechart:
           pt-br: "O comando rodou no Python do navegador e a resposta foi registrada, sem ser analisada."
         transitions:
           - target: command_finished_successfully
-            guard: handler.result_succeeded()
-            action: handler.perform_state_transition(to_state = LocalCommandExecutionStatePort.COMMAND_FINISHED_SUCCESSFULLY)
+            guard: handler.can_transit_to(to_state = LocalCommandExecutionProcessStatePort.COMMAND_FINISHED_SUCCESSFULLY)
+            action: handler.perform_state_transition(to_state = LocalCommandExecutionProcessStatePort.COMMAND_FINISHED_SUCCESSFULLY)
+            contract:
+              - after: handler.validate_state_transition(from_state = LocalCommandExecutionProcessStatePort.COMMAND_RUNNABLE_ON_PYODIDE, to_state = LocalCommandExecutionProcessStatePort.COMMAND_FINISHED_SUCCESSFULLY)
           - target: command_finished_with_failure
-            guard: not handler.result_succeeded()
-            action: handler.perform_state_transition(to_state = LocalCommandExecutionStatePort.COMMAND_FINISHED_WITH_FAILURE)
+            guard: handler.can_transit_to(to_state = LocalCommandExecutionProcessStatePort.COMMAND_FINISHED_WITH_FAILURE)
+            action: handler.perform_state_transition(to_state = LocalCommandExecutionProcessStatePort.COMMAND_FINISHED_WITH_FAILURE)
+            contract:
+              - after: handler.validate_state_transition(from_state = LocalCommandExecutionProcessStatePort.COMMAND_RUNNABLE_ON_PYODIDE, to_state = LocalCommandExecutionProcessStatePort.COMMAND_FINISHED_WITH_FAILURE)
 
       - name: command_finished_successfully
         label:

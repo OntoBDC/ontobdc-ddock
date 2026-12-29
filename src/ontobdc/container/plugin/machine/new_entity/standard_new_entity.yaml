@@ -16,8 +16,10 @@ statechart:
           pt-br: "Estado inicial antes de qualquer preparação."
         transitions:
           - target: entity_type_resolved
-            guard: handler.can_transit_to(to_state = NewEntityStatePort.ENTITY_TYPE_RESOLVED)
-            action: handler.perform_state_transition(to_state = NewEntityStatePort.ENTITY_TYPE_RESOLVED)
+            guard: handler.can_transit_to(to_state = NewEntityProcessStatePort.ENTITY_TYPE_RESOLVED)
+            action: handler.perform_state_transition(to_state = NewEntityProcessStatePort.ENTITY_TYPE_RESOLVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = NewEntityProcessStatePort.UNDEFINED, to_state = NewEntityProcessStatePort.ENTITY_TYPE_RESOLVED)
 
       - name: entity_type_resolved
         label:
@@ -28,8 +30,10 @@ statechart:
           pt-br: "O tipo da entidade a criar é conhecido, pelo pedido ou pelo grupo que ele nomeia."
         transitions:
           - target: entity_dataset_ready
-            guard: handler.can_transit_to(to_state = NewEntityStatePort.ENTITY_DATASET_READY)
-            action: handler.perform_state_transition(to_state = NewEntityStatePort.ENTITY_DATASET_READY)
+            guard: handler.can_transit_to(to_state = NewEntityProcessStatePort.ENTITY_DATASET_READY)
+            action: handler.perform_state_transition(to_state = NewEntityProcessStatePort.ENTITY_DATASET_READY)
+            contract:
+              - after: handler.validate_state_transition(from_state = NewEntityProcessStatePort.ENTITY_TYPE_RESOLVED, to_state = NewEntityProcessStatePort.ENTITY_DATASET_READY)
 
       - name: entity_dataset_ready
         label:
@@ -40,8 +44,10 @@ statechart:
           pt-br: "O contêiner tem um dataset que contém a entidade; se não tinha, um é criado, vazio."
         transitions:
           - target: entity_new_facade_found
-            guard: handler.can_transit_to(to_state = NewEntityStatePort.ENTITY_NEW_FACADE_FOUND)
-            action: handler.perform_state_transition(to_state = NewEntityStatePort.ENTITY_NEW_FACADE_FOUND)
+            guard: handler.can_transit_to(to_state = NewEntityProcessStatePort.ENTITY_NEW_FACADE_FOUND)
+            action: handler.perform_state_transition(to_state = NewEntityProcessStatePort.ENTITY_NEW_FACADE_FOUND)
+            contract:
+              - after: handler.validate_state_transition(from_state = NewEntityProcessStatePort.ENTITY_DATASET_READY, to_state = NewEntityProcessStatePort.ENTITY_NEW_FACADE_FOUND)
 
       - name: entity_new_facade_found
         label:
@@ -52,8 +58,10 @@ statechart:
           pt-br: "A fachada da entidade foi lida e permite criar instâncias; o formulário começa com os valores do pedido."
         transitions:
           - target: entity_new_tab_opened
-            guard: handler.can_transit_to(to_state = NewEntityStatePort.ENTITY_NEW_TAB_OPENED)
-            action: handler.perform_state_transition(to_state = NewEntityStatePort.ENTITY_NEW_TAB_OPENED)
+            guard: handler.can_transit_to(to_state = NewEntityProcessStatePort.ENTITY_NEW_TAB_OPENED)
+            action: handler.perform_state_transition(to_state = NewEntityProcessStatePort.ENTITY_NEW_TAB_OPENED)
+            contract:
+              - after: handler.validate_state_transition(from_state = NewEntityProcessStatePort.ENTITY_NEW_FACADE_FOUND, to_state = NewEntityProcessStatePort.ENTITY_NEW_TAB_OPENED)
 
       - name: entity_new_tab_opened
         label:

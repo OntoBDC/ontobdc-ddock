@@ -1,124 +1,35 @@
-import { createActor, createMachine } from 'xstate';
-import { Etl } from '@/ontobdc/shared/adapter/etl';
-import type { NamedCall } from '@/ontobdc/shared/adapter/statechart-converter';
-import type { CapabilityClass } from '@/ontobdc/shared/domain/model/capability';
-import type { SetUpGroupTableHandlerPort, SetUpGroupTableRequest } from './port';
-import { SetUpGroupTableState, type SetUpGroupTableStateValue } from './state';
-import { SetUpGroupTableStatechart } from './statechart';
-
-type CapabilityModule = Record<string, unknown>;
+import source from './standard_set_up_group_table.yaml?raw';
+import { StateEvaluatorAdapter } from '@/ontobdc/shared/adapter/state-evaluator';
+import { StateTransitionHandlerAdapter } from '@/ontobdc/shared/adapter/state-transition-handler';
+import { convertStatechart } from '@/ontobdc/shared/adapter/statechart-converter';
+import type { SetUpGroupTableRequest, SetUpGroupTableStateEvaluatorPort, SetUpGroupTableStateTransitionHandlerPort } from './port';
+import { SetUpGroupTableProcessState } from './state';
 
 /** Discover the capabilities of the module without executing them yet. */
-const capabilityImports = import.meta.glob<CapabilityModule>('../../capability/transformation/*.ts');
+const capabilityImports = import.meta.glob<Record<string, unknown>>('../../capability/transformation/*.ts');
 
-const PORT_NAME = 'SetUpGroupTableStatePort';
+class SetUpGroupTableStateEvaluatorAdapter extends StateEvaluatorAdapter<SetUpGroupTableProcessState> implements SetUpGroupTableStateEvaluatorPort {}
 
-/** `SetUpGroupTableStatePort.TABLE_PANEL_MOUNTED` into the state it names. */
-const stateOf = (constant: string): SetUpGroupTableStateValue => {
-  const [port, name] = constant.split('.');
-  const value = (SetUpGroupTableState as Record<string, SetUpGroupTableStateValue>)[name];
-  if (port !== PORT_NAME || value === undefined) throw new Error(`Unknown state constant: ${constant}`);
-  return value;
-};
-
-/**
- * Drives the setup statechart of the table of a group.
- *
- * The statechart decides which state comes next, and its guard asks whether
- * the state is the one that follows the current one. The capability of a state
- * is not listed anywhere: its id is the prefix plus the name of the state, and
- * the driver runs it before it lets the machine enter that state. A capability that
- * fails throws, and so does the machine: a state is only reached when it makes
- * sense to go on.
- */
-export class SetUpGroupTableMachine implements SetUpGroupTableHandlerPort {
+/** Drives set_up_group_table. */
+export class SetUpGroupTableStateTransitionHandler extends StateTransitionHandlerAdapter<SetUpGroupTableProcessState> implements SetUpGroupTableStateTransitionHandlerPort {
   static readonly NAME = 'set_up_group_table';
   static readonly CAPABILITY_ID_PREFIX = 'org.ontobdc.web.plugin.capability.transformation.target.';
-  static readonly FINAL_STATE = SetUpGroupTableState.TABLE_LISTING_RESOLVED;
+  static readonly STATE_CONTEXT_NAME = 'SetUpGroupTableProcessStatePort';
+  static readonly FINAL_STATE = SetUpGroupTableProcessState.TABLE_LISTING_RESOLVED;
 
-  private active: SetUpGroupTableStateValue = SetUpGroupTableState.UNDEFINED;
-
-  constructor(
-    private readonly request: SetUpGroupTableRequest,
-    private readonly etl: Etl = new Etl(),
-  ) {}
-
-  canTransitTo(state: SetUpGroupTableStateValue): boolean {
-    const sequence = SetUpGroupTableStatechart.sequence();
-    return sequence[sequence.indexOf(this.active) + 1] === state;
+  constructor(request: SetUpGroupTableRequest) {
+    super({
+      name: SetUpGroupTableStateTransitionHandler.NAME,
+      capabilityIdPrefix: SetUpGroupTableStateTransitionHandler.CAPABILITY_ID_PREFIX,
+      stateContextName: SetUpGroupTableStateTransitionHandler.STATE_CONTEXT_NAME,
+      statechart: convertStatechart(source),
+      states: SetUpGroupTableProcessState,
+      capabilities: capabilityImports,
+      evaluator: SetUpGroupTableStateEvaluatorAdapter,
+    }, { id: request.id, panelId: request.panelId });
   }
 
-  performStateTransition(state: SetUpGroupTableStateValue): void {
-    this.active = state;
-  }
-
-  /** Walks the statechart to its final state and returns it. */
-  async execute(): Promise<SetUpGroupTableStateValue> {
-    const requestId = crypto.randomUUID();
-    const config = SetUpGroupTableStatechart.config();
-    const sequence = SetUpGroupTableStatechart.sequence();
-
-    const implement = (call: NamedCall): (() => boolean) | (() => void) => {
-      const state = stateOf(call.params.to_state);
-      if (call.type === 'handler.can_transit_to') return () => this.canTransitTo(state) !== call.negated;
-      if (call.type === 'handler.perform_state_transition') return () => this.performStateTransition(state);
-      throw new Error(`Unknown statechart call: ${call.type}`);
-    };
-
-    const machine = createMachine({
-      id: config.id,
-      initial: config.initial,
-      states: Object.fromEntries(Object.entries(config.states).map(([name, node]) => [name, {
-        ...(node.type ? { type: node.type } : {}),
-        meta: node.meta,
-        ...(node.on ? { on: { STEP: node.on.STEP.map((transition) => ({
-          target: transition.target,
-          ...(transition.guard ? { guard: implement(transition.guard) as () => boolean } : {}),
-          ...(transition.actions ? { actions: transition.actions.map((action) => implement(action) as () => void) } : {}),
-        })) } } : {}),
-      }])),
-    });
-
-    const actor = createActor(machine);
-    actor.start();
-    try {
-      while (actor.getSnapshot().status !== 'done') {
-        const current = String(actor.getSnapshot().value);
-        const next = sequence[sequence.indexOf(current) + 1];
-        if (next === undefined) throw new Error(`The statechart has no state after ${current}.`);
-
-        await this.runCapability(requestId, next as SetUpGroupTableStateValue);
-        actor.send({ type: 'STEP' });
-        if (String(actor.getSnapshot().value) === current) {
-          throw new Error(`The statechart stayed in ${current} after the capability of ${next} ran.`);
-        }
-      }
-    } finally {
-      actor.stop();
-      this.etl.clear(SetUpGroupTableMachine.NAME, requestId);
-    }
-
-    return this.active;
-  }
-
-  private async runCapability(requestId: string, state: SetUpGroupTableStateValue): Promise<void> {
-    const id = `${SetUpGroupTableMachine.CAPABILITY_ID_PREFIX}${state}`;
-    const capability = await this.capabilityFor(id);
-    await new capability().execute({
-      requestId,
-      state,
-      etl: this.etl,
-      parameters: { id: this.request.id, panelId: this.request.panelId },
-    });
-  }
-
-  private async capabilityFor(id: string): Promise<CapabilityClass> {
-    for (const load of Object.values(capabilityImports)) {
-      for (const exported of Object.values(await load())) {
-        const metadata = (exported as { METADATA?: { id?: unknown } } | undefined)?.METADATA;
-        if (typeof exported === 'function' && metadata?.id === id) return exported as CapabilityClass;
-      }
-    }
-    throw new Error(`Group table setup capability not found: ${id}`);
+  execute(): Promise<SetUpGroupTableProcessState> {
+    return this.run(() => this.currentState);
   }
 }

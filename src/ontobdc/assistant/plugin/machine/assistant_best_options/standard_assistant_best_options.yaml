@@ -1,0 +1,111 @@
+statechart:
+  name: StandardAssistantBestOptions
+  label:
+    en: "Assistant Best Options"
+    pt-br: "Melhores Opções do Assistente"
+  description:
+    en: "Read a prompt that no catalog command and no usage-ontology phrase matched, score it against both, and either show the closest resolved suggestions or say that nothing was close enough."
+    pt-br: "Lê um prompt que nenhum comando do catálogo e nenhuma frase da ontologia de uso coincidiu, pontua-o contra os dois, e ou mostra as sugestões resolvidas mais próximas ou diz que nada ficou perto o bastante."
+
+  root state:
+    name: standard_assistant_best_options
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the unmatched prompt is received."
+          pt-br: "Estado inicial antes de o prompt sem correspondência ser recebido."
+        transitions:
+          - target: options_received
+            guard: handler.can_transit_to(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_RECEIVED)
+            action: handler.perform_state_transition(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_RECEIVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantBestOptionsProcessStatePort.UNDEFINED, to_state = AssistantBestOptionsProcessStatePort.OPTIONS_RECEIVED)
+
+      - name: options_received
+        label:
+          en: "Options Received"
+          pt-br: "Opções Recebidas"
+        description:
+          en: "The unmatched prompt has text, and the language of the person is known."
+          pt-br: "O prompt sem correspondência tem texto, e o idioma da pessoa é conhecido."
+        transitions:
+          - target: options_candidates_prepared
+            guard: handler.can_transit_to(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_CANDIDATES_PREPARED)
+            action: handler.perform_state_transition(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_CANDIDATES_PREPARED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantBestOptionsProcessStatePort.OPTIONS_RECEIVED, to_state = AssistantBestOptionsProcessStatePort.OPTIONS_CANDIDATES_PREPARED)
+
+      - name: options_candidates_prepared
+        label:
+          en: "Options Candidates Prepared"
+          pt-br: "Candidatos de Opções Preparados"
+        description:
+          en: "The catalog commands and the utterances of the language are loaded, with the names of the container, of the entities and of the kinds written in."
+          pt-br: "Os comandos do catálogo e as falas do idioma estão carregados, com os nomes do contêiner, das entidades e dos tipos escritos nelas."
+        transitions:
+          - target: options_candidates_scored
+            guard: handler.can_transit_to(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_CANDIDATES_SCORED)
+            action: handler.perform_state_transition(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_CANDIDATES_SCORED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantBestOptionsProcessStatePort.OPTIONS_CANDIDATES_PREPARED, to_state = AssistantBestOptionsProcessStatePort.OPTIONS_CANDIDATES_SCORED)
+
+      - name: options_candidates_scored
+        label:
+          en: "Options Candidates Scored"
+          pt-br: "Candidatos de Opções Pontuados"
+        description:
+          en: "The prompt was scored against the catalog descriptions and the utterances, and either something reached the minimum or nothing did."
+          pt-br: "O prompt foi pontuado contra as descrições do catálogo e as falas, e ou algo alcançou o mínimo ou nada alcançou."
+        transitions:
+          - target: options_parameters_resolved
+            guard: handler.can_transit_to(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_PARAMETERS_RESOLVED)
+            action: handler.perform_state_transition(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_PARAMETERS_RESOLVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantBestOptionsProcessStatePort.OPTIONS_CANDIDATES_SCORED, to_state = AssistantBestOptionsProcessStatePort.OPTIONS_PARAMETERS_RESOLVED)
+          - target: options_unmatched
+            guard: handler.can_transit_to(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_UNMATCHED)
+            action: handler.perform_state_transition(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_UNMATCHED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantBestOptionsProcessStatePort.OPTIONS_CANDIDATES_SCORED, to_state = AssistantBestOptionsProcessStatePort.OPTIONS_UNMATCHED)
+
+      - name: options_parameters_resolved
+        label:
+          en: "Options Parameters Resolved"
+          pt-br: "Parâmetros de Opções Resolvidos"
+        description:
+          en: "The values the application already has were written into the command lines, and the closest resolved suggestions that remain are ready to show."
+          pt-br: "Os valores que a aplicação já tem foram escritos nas linhas de comando, e as sugestões resolvidas mais próximas que restam estão prontas para mostrar."
+        transitions:
+          - target: options_shown
+            guard: handler.can_transit_to(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_SHOWN)
+            action: handler.perform_state_transition(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_SHOWN)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantBestOptionsProcessStatePort.OPTIONS_PARAMETERS_RESOLVED, to_state = AssistantBestOptionsProcessStatePort.OPTIONS_SHOWN)
+          - target: options_unmatched
+            guard: handler.can_transit_to(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_UNMATCHED)
+            action: handler.perform_state_transition(to_state = AssistantBestOptionsProcessStatePort.OPTIONS_UNMATCHED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantBestOptionsProcessStatePort.OPTIONS_PARAMETERS_RESOLVED, to_state = AssistantBestOptionsProcessStatePort.OPTIONS_UNMATCHED)
+
+      - name: options_shown
+        label:
+          en: "Options Shown"
+          pt-br: "Opções Mostradas"
+        description:
+          en: "The assistant answered with the closest catalog commands and phrases the prompt may mean, as buttons."
+          pt-br: "O assistente respondeu com os comandos do catálogo e as frases mais próximas que o prompt pode significar, como botões."
+        type: final
+
+      - name: options_unmatched
+        label:
+          en: "Options Unmatched"
+          pt-br: "Opções Sem Correspondência"
+        description:
+          en: "Nothing reached the minimum score, or no valid suggestion remained, so the prompt is left to whoever listens for unmatched options."
+          pt-br: "Nada alcançou a pontuação mínima, ou nenhuma sugestão válida restou, então o prompt fica para quem escuta opções sem correspondência."
+        type: final

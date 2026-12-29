@@ -1,0 +1,20 @@
+import { runFeatureMessageQuery, waitForPythonReady } from '@/ontobdc/shared/adapter/command';
+import { isMobile } from '@/ontobdc/shared/adapter/viewport';
+import { getLocale } from '@/ontobdc/shared/plugin/i18n';
+import type { PythonFeatureDevice, PythonFeatureEnvironment } from '@/ontobdc/shared/domain/model/python-command';
+
+/** A message of the ontology: its text, and the options it offers. */
+export type OntologyMessage = Awaited<ReturnType<typeof runFeatureMessageQuery>>['messages'];
+
+/**
+ * The messages the ontology of brasidatacenter has for the event `identifier`, in the layout and the language of the screen,
+ * with the placeholders filled by `parameters`; null when it has none for them.
+ */
+export async function ontologyMessages(source: string, identifier: string, parameters: Record<string, string>): Promise<OntologyMessage> {
+  const device: PythonFeatureDevice = isMobile() ? 'Mobile' : 'Desktop';
+  const environment: PythonFeatureEnvironment = 'Browser';
+
+  await waitForPythonReady();
+  const { messages } = await runFeatureMessageQuery(source, identifier, device, environment, getLocale(), parameters);
+  return messages;
+}

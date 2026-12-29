@@ -1,0 +1,125 @@
+statechart:
+  name: StandardAssistantPhraseResolution
+  label:
+    en: "Assistant Phrase Resolution"
+    pt-br: "Resolução de Frase do Assistente"
+  description:
+    en: "Read a prompt that no catalog command matched, score it against the usage ontology, and either run the phrase it means, show the phrases it may mean, or say that nothing matched."
+    pt-br: "Lê um prompt que nenhum comando do catálogo coincidiu, pontua-o contra a ontologia de uso, e ou executa a frase que ele significa, mostra as frases que ele pode significar, ou diz que nada coincidiu."
+
+  root state:
+    name: standard_assistant_phrase_resolution
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the unmatched prompt is received."
+          pt-br: "Estado inicial antes de o prompt sem correspondência ser recebido."
+        transitions:
+          - target: phrase_received
+            guard: handler.can_transit_to(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_RECEIVED)
+            action: handler.perform_state_transition(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_RECEIVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantPhraseResolutionProcessStatePort.UNDEFINED, to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_RECEIVED)
+
+      - name: phrase_received
+        label:
+          en: "Phrase Received"
+          pt-br: "Frase Recebida"
+        description:
+          en: "The unmatched prompt has text, and the language of the person is known."
+          pt-br: "O prompt sem correspondência tem texto, e o idioma da pessoa é conhecido."
+        transitions:
+          - target: phrase_candidates_prepared
+            guard: handler.can_transit_to(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_CANDIDATES_PREPARED)
+            action: handler.perform_state_transition(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_CANDIDATES_PREPARED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantPhraseResolutionProcessStatePort.PHRASE_RECEIVED, to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_CANDIDATES_PREPARED)
+
+      - name: phrase_candidates_prepared
+        label:
+          en: "Phrase Candidates Prepared"
+          pt-br: "Candidatos de Frase Preparados"
+        description:
+          en: "The utterances and greetings of the language are loaded, with the names of the container, of the entities and of the kinds written in."
+          pt-br: "As falas e as saudações do idioma estão carregadas, com os nomes do contêiner, das entidades e dos tipos escritos nelas."
+        transitions:
+          - target: phrase_candidates_scored
+            guard: handler.can_transit_to(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_CANDIDATES_SCORED)
+            action: handler.perform_state_transition(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_CANDIDATES_SCORED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantPhraseResolutionProcessStatePort.PHRASE_CANDIDATES_PREPARED, to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_CANDIDATES_SCORED)
+
+      - name: phrase_candidates_scored
+        label:
+          en: "Phrase Candidates Scored"
+          pt-br: "Candidatos de Frase Pontuados"
+        description:
+          en: "The prompt was scored against the utterances and the greetings, and either something reached the minimum or nothing did."
+          pt-br: "O prompt foi pontuado contra as falas e as saudações, e ou algo alcançou o mínimo ou nada alcançou."
+        transitions:
+          - target: phrase_parameters_resolved
+            guard: handler.can_transit_to(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_PARAMETERS_RESOLVED)
+            action: handler.perform_state_transition(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_PARAMETERS_RESOLVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantPhraseResolutionProcessStatePort.PHRASE_CANDIDATES_SCORED, to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_PARAMETERS_RESOLVED)
+          - target: phrase_unmatched
+            guard: handler.can_transit_to(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_UNMATCHED)
+            action: handler.perform_state_transition(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_UNMATCHED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantPhraseResolutionProcessStatePort.PHRASE_CANDIDATES_SCORED, to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_UNMATCHED)
+
+      - name: phrase_parameters_resolved
+        label:
+          en: "Phrase Parameters Resolved"
+          pt-br: "Parâmetros de Frase Resolvidos"
+        description:
+          en: "The values the application already has were written into the command lines, and the cosine rules said whether one runs, which buttons to show, or that nothing remains."
+          pt-br: "Os valores que a aplicação já tem foram escritos nas linhas de comando, e as regras do cosseno disseram se uma corre, quais botões mostrar, ou que nada restou."
+        transitions:
+          - target: phrase_executed
+            guard: handler.can_transit_to(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_EXECUTED)
+            action: handler.perform_state_transition(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_EXECUTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantPhraseResolutionProcessStatePort.PHRASE_PARAMETERS_RESOLVED, to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_EXECUTED)
+          - target: phrase_suggestions_shown
+            guard: handler.can_transit_to(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_SUGGESTIONS_SHOWN)
+            action: handler.perform_state_transition(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_SUGGESTIONS_SHOWN)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantPhraseResolutionProcessStatePort.PHRASE_PARAMETERS_RESOLVED, to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_SUGGESTIONS_SHOWN)
+          - target: phrase_unmatched
+            guard: handler.can_transit_to(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_UNMATCHED)
+            action: handler.perform_state_transition(to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_UNMATCHED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantPhraseResolutionProcessStatePort.PHRASE_PARAMETERS_RESOLVED, to_state = AssistantPhraseResolutionProcessStatePort.PHRASE_UNMATCHED)
+
+      - name: phrase_executed
+        label:
+          en: "Phrase Executed"
+          pt-br: "Frase Executada"
+        description:
+          en: "Exactly one resolved phrase reached the auto-execute score with a complete line, and that line was sent as if the person had written it."
+          pt-br: "Exatamente uma frase resolvida alcançou a pontuação de execução automática com uma linha completa, e essa linha foi enviada como se a pessoa a tivesse escrito."
+        type: final
+
+      - name: phrase_suggestions_shown
+        label:
+          en: "Phrase Suggestions Shown"
+          pt-br: "Sugestões de Frase Mostradas"
+        description:
+          en: "The assistant answered with the greeting or with the phrases the prompt may mean, as buttons."
+          pt-br: "O assistente respondeu com a saudação ou com as frases que o prompt pode significar, como botões."
+        type: final
+
+      - name: phrase_unmatched
+        label:
+          en: "Phrase Unmatched"
+          pt-br: "Frase Sem Correspondência"
+        description:
+          en: "Nothing reached the minimum score, or no valid suggestion remained, so the prompt is left to whoever listens for an unmatched phrase."
+          pt-br: "Nada alcançou a pontuação mínima, ou nenhuma sugestão válida restou, então o prompt fica para quem escuta uma frase sem correspondência."
+        type: final

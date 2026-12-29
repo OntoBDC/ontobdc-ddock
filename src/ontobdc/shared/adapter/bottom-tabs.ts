@@ -15,7 +15,7 @@ export type BottomTab = {
 };
 
 /** The tabs of the core, which a tab of an addon cannot take the id of. */
-const CORE_TABS: ReadonlySet<string> = new Set(['debug', 'terminal', 'queue']);
+const CORE_TABS: ReadonlySet<string> = new Set(['debug', 'terminal', 'queue', 'jobs']);
 
 const modules = import.meta.glob<{ tab?: BottomTab }>(['@/addon/*/ddock/plugin/bottom/*.ts', '!@/addon/*/ddock/plugin/bottom/*.d.ts'], { eager: true });
 

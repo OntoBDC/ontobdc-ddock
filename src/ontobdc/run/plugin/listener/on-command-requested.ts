@@ -2,8 +2,8 @@ import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import { CommandInvalidError } from '@/ontobdc/shared/domain/exception/command-execution';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
-import { LocalCommandExecutionMachine } from '@/ontobdc/run/plugin/machine/local_command_execution/machine';
-import { LocalCommandExecutionState } from '@/ontobdc/run/plugin/machine/local_command_execution/state';
+import { LocalCommandExecutionStateTransitionHandler } from '@/ontobdc/run/plugin/machine/local_command_execution/machine';
+import { LocalCommandExecutionProcessState } from '@/ontobdc/run/plugin/machine/local_command_execution/state';
 
 const COMMAND_REQUESTED = 'presentation.main.command.requested';
 type CommandRequested = AppEventMap[typeof COMMAND_REQUESTED];
@@ -42,8 +42,8 @@ export class OnCommandRequested {
     if (!request?.requestId) throw new Error('The command request has no requestId.');
 
     try {
-      const { state, result } = await new LocalCommandExecutionMachine(request).execute();
-      if (state === LocalCommandExecutionState.COMMAND_FINISHED_SUCCESSFULLY) {
+      const { state, result } = await new LocalCommandExecutionStateTransitionHandler(request).execute();
+      if (state === LocalCommandExecutionProcessState.COMMAND_FINISHED_SUCCESSFULLY) {
         eventBus.publish('presentation.main.code.success', SOURCE, { requestId: request.requestId, result });
       } else {
         eventBus.publish('presentation.main.code.failure', SOURCE, {

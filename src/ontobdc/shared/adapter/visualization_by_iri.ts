@@ -13,6 +13,7 @@ export type { VisualizationContext, VisualizationResult, Visualization } from '@
 export const VISUALIZATION_BY_IRI: Readonly<Record<string, () => Promise<{ default: Visualization }>>> = {
   [`${FACADE}ImageCarousel`]: () => import('@/ontobdc/shared/adapter/image-carousel'),
   [`${FACADE}TagList`]: () => import('@/ontobdc/shared/adapter/tag-list'),
+  [`${FACADE}SerializedImage`]: () => import('@/ontobdc/shared/adapter/serialized-image'),
 };
 
 /**

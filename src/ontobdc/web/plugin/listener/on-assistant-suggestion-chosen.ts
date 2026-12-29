@@ -30,8 +30,9 @@ export class OnAssistantSuggestionChosen {
   }
 
   run(): void {
-    if (!this.chosen) return;
+    if (!this.chosen) throw new Error('The chosen suggestion carries no command line.');
     const { commandLine } = this.chosen;
+    if (!commandLine.trim()) throw new Error('The chosen suggestion carries no command line.');
     if (VALUE_TO_SAY.test(commandLine)) eventBus.publish('presentation.assistant.input.fill.requested', SOURCE, { text: commandLine });
     else eventBus.publish('presentation.assistant.message.sent', SOURCE, { text: commandLine });
   }

@@ -1,4 +1,5 @@
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
+import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
 import { CONTAINER_INSPECT_COMMAND } from '@/ontobdc/shared/domain/model/container-command';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
@@ -27,8 +28,12 @@ export class OnContainerRefreshCompleted {
     this.payload = event.payload as RefreshCompleted | undefined;
   }
 
-  /** Requests `ontobdc container --inspect`; the terminal shows it and the run listener executes it. */
+  /**
+   * Requests `ontobdc container --inspect` once a container is open. During opening the refresh of the workspace
+   * finishes before the container is the one of the repository, and a bare inspect would run with no container.
+   */
   run(): void {
+    if (!ContainerRepository.getInstance().get()?.folder) return;
     eventBus.publish('presentation.main.command.requested', 'container_on_refresh_completed', {
       requestId: crypto.randomUUID(),
       command: CONTAINER_INSPECT_COMMAND,

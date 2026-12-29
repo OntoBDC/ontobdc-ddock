@@ -3,7 +3,7 @@ import { createActionMenu, runAction, type ActionMenuTable } from '@/ontobdc/sha
 import { entityLabel } from '@/ontobdc/shared/adapter/entity-label';
 import { withEntitiesRead } from '@/ontobdc/shared/adapter/entity-groups';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
-import { NEW_ICON, OPEN_ICON } from '@/ontobdc/shared/adapter/menu-icons';
+import { NEW_ICON, OPEN_ICON, REFRESH_ICON } from '@/ontobdc/shared/adapter/menu-icons';
 import { listSkeleton, watchCommand } from '@/ontobdc/shared/adapter/command-pending';
 import { CONTAINER_ENTITY_COMMAND } from '@/ontobdc/shared/domain/model/container-command';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
@@ -22,6 +22,7 @@ const ITEM_MENU: ActionMenuTable = [
 const GROUP_MENU: ActionMenuTable = [
   { id: 'open', label: 'database.menu.open', icon: OPEN_ICON, event: 'presentation.database.group.open.requested' },
   { id: 'new', label: 'database.menu.new', icon: NEW_ICON, event: 'presentation.entity.new.requested' },
+  { id: 'refresh', label: 'explorer.menu.refresh', icon: REFRESH_ICON, event: 'presentation.container.refresh.requested' },
 ];
 
 /**

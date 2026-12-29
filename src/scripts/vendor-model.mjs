@@ -8,7 +8,7 @@
  *
  * A file the manifest says in more than one part (its `parts`) is written as `<path>.part0`, `<path>.part1`, …, of the same
  * size but the last, and not whole: the site of the application is a git repository, which refuses a file over 100 MB, and the
- * model is bigger. The application joins the parts (src/ontobdc/shared/adapter/intent-matcher.ts). A part over 50 MB, which
+ * model is bigger. The application joins the parts (src/ontobdc/assistant/adapter/intent-matcher.ts). A part over 50 MB, which
  * GitHub warns of, is an error: the manifest has to say more parts.
  *
  * An application whose commands run at the server (`override.runtime` is `server`) reads no message in the browser, so it has no

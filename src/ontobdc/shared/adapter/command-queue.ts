@@ -8,6 +8,10 @@ import type {
 export type CommandQueueTask = {
   item: CommandQueueItem;
   run: () => void;
+  /** What makes two requests the same command: a newer one takes the place of a waiting one of the same identity. */
+  identity: string;
+  /** Whether the answer of this command answers the older copies it replaces, which then did not fail. */
+  answersReplaced: boolean;
 };
 
 /** How many commands that are over the queue keeps for whoever shows them. */
@@ -27,17 +31,21 @@ export class CommandQueue {
 
   constructor(private readonly onChange: (snapshot: CommandQueueSnapshot) => void) {}
 
-  /** Adds a command to the end of the queue, replacing older queued copies of the same command. */
-  submit(task: CommandQueueTask, replacedDetail?: string): CommandQueueItem[] {
+  /**
+   * Adds a command to the end of the queue, replacing older queued copies of the same command, and returns them.
+   * The ones the new one does not answer are over, as failures, with `replacedDetail`.
+   */
+  submit(task: CommandQueueTask, replacedDetail: string): CommandQueueItem[] {
     if (this.holds(task.item.requestId)) return [];
     const replaced: CommandQueueItem[] = [];
     for (let index = this.waiting.length - 1; index >= 0; index -= 1) {
-      if (this.waiting[index].item.label !== task.item.label) continue;
+      if (this.waiting[index].identity !== task.identity) continue;
       const [removed] = this.waiting.splice(index, 1);
-      removed.item.status = 'failed';
-      if (replacedDetail !== undefined) removed.item.detail = replacedDetail;
-      this.remember(removed.item);
       replaced.push(removed.item);
+      if (task.answersReplaced) continue;
+      removed.item.status = 'failed';
+      removed.item.detail = replacedDetail;
+      this.remember(removed.item);
     }
     this.waiting.push(task);
     this.publish();

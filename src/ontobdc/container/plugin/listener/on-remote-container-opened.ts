@@ -1,5 +1,5 @@
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
-import { RemoteContainerOpeningMachine } from '@/ontobdc/container/plugin/machine/remote_container_opening/machine';
+import { RemoteContainerOpeningStateTransitionHandler } from '@/ontobdc/container/plugin/machine/remote_container_opening/machine';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 
 const INSPECT_SUCCEEDED = 'presentation.container.remote.inspect.succeeded';
@@ -38,7 +38,7 @@ export class OnRemoteContainerOpened {
     if (this.inspected?.answer === undefined) throw new Error(`The server answered nothing for the container "${container}".`);
 
     try {
-      await new RemoteContainerOpeningMachine({ container }).execute();
+      await new RemoteContainerOpeningStateTransitionHandler({ container }).execute();
     } catch (error) {
       eventBus.publish('presentation.container.remote.open.failed', SOURCE, { container, message: messageOf(error) });
     }

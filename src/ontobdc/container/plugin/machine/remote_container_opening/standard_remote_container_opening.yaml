@@ -16,8 +16,10 @@ statechart:
           pt-br: "Estado inicial antes de qualquer preparação."
         transitions:
           - target: temporary_folder_available
-            guard: handler.can_transit_to(to_state = RemoteContainerOpeningStatePort.TEMPORARY_FOLDER_AVAILABLE)
-            action: handler.perform_state_transition(to_state = RemoteContainerOpeningStatePort.TEMPORARY_FOLDER_AVAILABLE)
+            guard: handler.can_transit_to(to_state = RemoteContainerOpeningProcessStatePort.TEMPORARY_FOLDER_AVAILABLE)
+            action: handler.perform_state_transition(to_state = RemoteContainerOpeningProcessStatePort.TEMPORARY_FOLDER_AVAILABLE)
+            contract:
+              - after: handler.validate_state_transition(from_state = RemoteContainerOpeningProcessStatePort.UNDEFINED, to_state = RemoteContainerOpeningProcessStatePort.TEMPORARY_FOLDER_AVAILABLE)
 
       - name: temporary_folder_available
         label:
@@ -28,8 +30,10 @@ statechart:
           pt-br: "Uma pasta no armazenamento do navegador guarda o que o contêiner traz."
         transitions:
           - target: remote_container_origin_defined
-            guard: handler.can_transit_to(to_state = RemoteContainerOpeningStatePort.REMOTE_CONTAINER_ORIGIN_DEFINED)
-            action: handler.perform_state_transition(to_state = RemoteContainerOpeningStatePort.REMOTE_CONTAINER_ORIGIN_DEFINED)
+            guard: handler.can_transit_to(to_state = RemoteContainerOpeningProcessStatePort.REMOTE_CONTAINER_ORIGIN_DEFINED)
+            action: handler.perform_state_transition(to_state = RemoteContainerOpeningProcessStatePort.REMOTE_CONTAINER_ORIGIN_DEFINED)
+            contract:
+              - after: handler.validate_state_transition(from_state = RemoteContainerOpeningProcessStatePort.TEMPORARY_FOLDER_AVAILABLE, to_state = RemoteContainerOpeningProcessStatePort.REMOTE_CONTAINER_ORIGIN_DEFINED)
 
       - name: remote_container_origin_defined
         label:
@@ -40,8 +44,10 @@ statechart:
           pt-br: "A pasta do projeto sabe de onde vêm os arquivos que ela não guarda."
         transitions:
           - target: remote_container_opened
-            guard: handler.can_transit_to(to_state = RemoteContainerOpeningStatePort.REMOTE_CONTAINER_OPENED)
-            action: handler.perform_state_transition(to_state = RemoteContainerOpeningStatePort.REMOTE_CONTAINER_OPENED)
+            guard: handler.can_transit_to(to_state = RemoteContainerOpeningProcessStatePort.REMOTE_CONTAINER_OPENED)
+            action: handler.perform_state_transition(to_state = RemoteContainerOpeningProcessStatePort.REMOTE_CONTAINER_OPENED)
+            contract:
+              - after: handler.validate_state_transition(from_state = RemoteContainerOpeningProcessStatePort.REMOTE_CONTAINER_ORIGIN_DEFINED, to_state = RemoteContainerOpeningProcessStatePort.REMOTE_CONTAINER_OPENED)
 
       - name: remote_container_opened
         label:

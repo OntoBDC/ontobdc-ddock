@@ -1,6 +1,6 @@
 import { failureMessage } from '@/ontobdc/shared/adapter/command-request';
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
-import { NewEntityMachine } from '@/ontobdc/container/plugin/machine/new_entity/machine';
+import { NewEntityStateTransitionHandler } from '@/ontobdc/container/plugin/machine/new_entity/machine';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 
@@ -47,7 +47,7 @@ export class OnEntityNewRequested {
     if (!this.request?.entityType && !this.request?.group) throw new Error('The request for a new entity carries neither a type nor a group.');
 
     try {
-      await new NewEntityMachine(this.request).execute();
+      await new NewEntityStateTransitionHandler(this.request).execute();
     } catch (error) {
       eventBus.publish('presentation.entity.new.failed', SOURCE, { message: failureMessage(error) });
     }

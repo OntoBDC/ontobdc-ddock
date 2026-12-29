@@ -8,42 +8,58 @@ statechart:
       - name: undefined
         transitions:
           - target: table_panel_mounted
-            guard: handler.can_transit_to(to_state = SetUpGroupTableStatePort.TABLE_PANEL_MOUNTED)
-            action: handler.perform_state_transition(to_state = SetUpGroupTableStatePort.TABLE_PANEL_MOUNTED)
+            guard: handler.can_transit_to(to_state = SetUpGroupTableProcessStatePort.TABLE_PANEL_MOUNTED)
+            action: handler.perform_state_transition(to_state = SetUpGroupTableProcessStatePort.TABLE_PANEL_MOUNTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = SetUpGroupTableProcessStatePort.UNDEFINED, to_state = SetUpGroupTableProcessStatePort.TABLE_PANEL_MOUNTED)
       - name: table_panel_mounted
         transitions:
           - target: table_facade_found
-            guard: handler.can_transit_to(to_state = SetUpGroupTableStatePort.TABLE_FACADE_FOUND)
-            action: handler.perform_state_transition(to_state = SetUpGroupTableStatePort.TABLE_FACADE_FOUND)
+            guard: handler.can_transit_to(to_state = SetUpGroupTableProcessStatePort.TABLE_FACADE_FOUND)
+            action: handler.perform_state_transition(to_state = SetUpGroupTableProcessStatePort.TABLE_FACADE_FOUND)
+            contract:
+              - after: handler.validate_state_transition(from_state = SetUpGroupTableProcessStatePort.TABLE_PANEL_MOUNTED, to_state = SetUpGroupTableProcessStatePort.TABLE_FACADE_FOUND)
       - name: table_facade_found
         transitions:
           - target: table_columns_ordered
-            guard: handler.can_transit_to(to_state = SetUpGroupTableStatePort.TABLE_COLUMNS_ORDERED)
-            action: handler.perform_state_transition(to_state = SetUpGroupTableStatePort.TABLE_COLUMNS_ORDERED)
+            guard: handler.can_transit_to(to_state = SetUpGroupTableProcessStatePort.TABLE_COLUMNS_ORDERED)
+            action: handler.perform_state_transition(to_state = SetUpGroupTableProcessStatePort.TABLE_COLUMNS_ORDERED)
+            contract:
+              - after: handler.validate_state_transition(from_state = SetUpGroupTableProcessStatePort.TABLE_FACADE_FOUND, to_state = SetUpGroupTableProcessStatePort.TABLE_COLUMNS_ORDERED)
       - name: table_columns_ordered
         transitions:
           - target: table_labels_resolved
-            guard: handler.can_transit_to(to_state = SetUpGroupTableStatePort.TABLE_LABELS_RESOLVED)
-            action: handler.perform_state_transition(to_state = SetUpGroupTableStatePort.TABLE_LABELS_RESOLVED)
+            guard: handler.can_transit_to(to_state = SetUpGroupTableProcessStatePort.TABLE_LABELS_RESOLVED)
+            action: handler.perform_state_transition(to_state = SetUpGroupTableProcessStatePort.TABLE_LABELS_RESOLVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = SetUpGroupTableProcessStatePort.TABLE_COLUMNS_ORDERED, to_state = SetUpGroupTableProcessStatePort.TABLE_LABELS_RESOLVED)
       - name: table_labels_resolved
         transitions:
           - target: table_resource_fields_resolved
-            guard: handler.can_transit_to(to_state = SetUpGroupTableStatePort.TABLE_RESOURCE_FIELDS_RESOLVED)
-            action: handler.perform_state_transition(to_state = SetUpGroupTableStatePort.TABLE_RESOURCE_FIELDS_RESOLVED)
+            guard: handler.can_transit_to(to_state = SetUpGroupTableProcessStatePort.TABLE_RESOURCE_FIELDS_RESOLVED)
+            action: handler.perform_state_transition(to_state = SetUpGroupTableProcessStatePort.TABLE_RESOURCE_FIELDS_RESOLVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = SetUpGroupTableProcessStatePort.TABLE_LABELS_RESOLVED, to_state = SetUpGroupTableProcessStatePort.TABLE_RESOURCE_FIELDS_RESOLVED)
       - name: table_resource_fields_resolved
         transitions:
           - target: table_masks_resolved
-            guard: handler.can_transit_to(to_state = SetUpGroupTableStatePort.TABLE_MASKS_RESOLVED)
-            action: handler.perform_state_transition(to_state = SetUpGroupTableStatePort.TABLE_MASKS_RESOLVED)
+            guard: handler.can_transit_to(to_state = SetUpGroupTableProcessStatePort.TABLE_MASKS_RESOLVED)
+            action: handler.perform_state_transition(to_state = SetUpGroupTableProcessStatePort.TABLE_MASKS_RESOLVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = SetUpGroupTableProcessStatePort.TABLE_RESOURCE_FIELDS_RESOLVED, to_state = SetUpGroupTableProcessStatePort.TABLE_MASKS_RESOLVED)
       - name: table_masks_resolved
         transitions:
           - target: table_subclasses_resolved
-            guard: handler.can_transit_to(to_state = SetUpGroupTableStatePort.TABLE_SUBCLASSES_RESOLVED)
-            action: handler.perform_state_transition(to_state = SetUpGroupTableStatePort.TABLE_SUBCLASSES_RESOLVED)
+            guard: handler.can_transit_to(to_state = SetUpGroupTableProcessStatePort.TABLE_SUBCLASSES_RESOLVED)
+            action: handler.perform_state_transition(to_state = SetUpGroupTableProcessStatePort.TABLE_SUBCLASSES_RESOLVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = SetUpGroupTableProcessStatePort.TABLE_MASKS_RESOLVED, to_state = SetUpGroupTableProcessStatePort.TABLE_SUBCLASSES_RESOLVED)
       - name: table_subclasses_resolved
         transitions:
           - target: table_listing_resolved
-            guard: handler.can_transit_to(to_state = SetUpGroupTableStatePort.TABLE_LISTING_RESOLVED)
-            action: handler.perform_state_transition(to_state = SetUpGroupTableStatePort.TABLE_LISTING_RESOLVED)
+            guard: handler.can_transit_to(to_state = SetUpGroupTableProcessStatePort.TABLE_LISTING_RESOLVED)
+            action: handler.perform_state_transition(to_state = SetUpGroupTableProcessStatePort.TABLE_LISTING_RESOLVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = SetUpGroupTableProcessStatePort.TABLE_SUBCLASSES_RESOLVED, to_state = SetUpGroupTableProcessStatePort.TABLE_LISTING_RESOLVED)
       - name: table_listing_resolved
         type: final

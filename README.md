@@ -13,7 +13,7 @@ Application version in `src/package.json`: 0.5.3. License: [Apache License 2.0](
 - **Viewers:** PDF, DOCX, XLSX, CSV, Markdown, HTML, text, images, and HEIC (the original can be opened beside the converted copy). On a phone, PDF pages are drawn with pdf.js.
 - **Assistant:** a message is matched to a command or a greeting from the usage ontology. The matcher is `Xenova/multilingual-e5-small` (`src/scripts/model-manifest.json`). `assistant.intent.minimumScore` in `src/asset/config.yaml` is 0.92. Answers are cards. The message box can attach files, a camera photo, or coordinates.
 - **Listing:** a command result opened as a table.
-- **Bottom tabs:** Terminal (xterm), Queue (queued, running, done, failed), System Events.
+- **Bottom tabs:** Terminal (xterm), Queue (queued, running, done, failed), System Events, and, only with a remote container open, Jobs (the jobs of the container, `ontobdc job`, not finished and finished).
 - **Chrome:** light and dark themes; English, Brazilian Portuguese (`pt-BR`), and Spanish (`es-ES`). On a phone the activity bar is a drawer, tabs open in the assistant pane, and the surface and terminal panes are hidden.
 
 What a container can do still depends on its data, its facades, and whether the browser was given write permission.
@@ -29,7 +29,6 @@ Commands the panels and listeners in this repository issue:
 | `ontobdc init` | New container, in the temporary folder |
 | `ontobdc container --refresh` | Explorer Refresh, and after upload |
 | `ontobdc container --inspect` | After a container is refreshed or updated |
-| `ontobdc container --remote` | Connect |
 | `ontobdc container --entity` | Database groups |
 | `ontobdc container --entity <type> --create '<json>'` | New entity |
 | `ontobdc container --entity <id> --inspect` | Open or refresh an entity |
@@ -123,7 +122,7 @@ From `src/`, with Node. The Docker image is `node:22-alpine` and installs npm 12
 | `npm run preview` | Serve the build on port 5172 |
 | `npm run python:vendor` | Vendor Pyodide and wheels. No-op when `override.runtime` is `server` |
 | `npm run model:vendor` | Vendor the intent model |
-| `npm run test:unit` / `npm run test` | Type-check the tests and run Vitest |
+| `npm run test:unit` / `npm run test` | Type-check the tests and run Vitest: the tests of dDock, and those of the add-ons installed in `src/addon` (`<add-on>/ddock/tests`) |
 | `npm run check:arch` | dependency-cruiser on `ontobdc` |
 | `npm run test:python:container` | `scripts/test-container-inspect.mjs` |
 

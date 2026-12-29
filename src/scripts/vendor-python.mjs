@@ -103,28 +103,37 @@ const pinnedPythonVersions = readPinnedPythonVersions();
 const manifest = syncManifestWithSystem(JSON.parse(manifestText), pinnedPythonVersions);
 // The wheels of this project's own packages are built from their source when it is found.
 const built = buildLocalWheels(manifest, { force: FORCE });
+/** The parts of an addon the Python runtime reads: a folder it has when the marker is there, and the files of it that are read. */
+const ADDON_PARTS = [
+  // Its Python code, where OntoBDC finds its capabilities and machines.
+  { folder: 'ontobdc', marker: '__init__.py', extension: '.py' },
+  // The ways of asking for its commands, which the assistant reads with the ones of the usage ontology.
+  { folder: 'ontology/usage', marker: 'interpretation.ttl', extension: '.ttl' },
+];
+
 /**
- * The Python code of the addons of the workspace: for each addon folder (`addon/<name>`) that has an `ontobdc/__init__.py`,
- * its Python files, by the path inside `ontobdc/`. The browser writes them where OntoBDC reads the code of an addon.
+ * What the Python runtime reads of the addons of the workspace: for each addon folder (`addon/<name>`) that has any of
+ * `ADDON_PARTS`, its files, by the path inside the addon. The browser writes them in the runtime at the same paths.
  */
 function readAddonSources() {
   const addons = new Map();
   const base = join(ROOT, 'addon');
   if (!existsSync(base)) return addons;
   for (const name of readdirSync(base).sort()) {
-    const code = join(base, name, 'ontobdc');
-    if (!existsSync(join(code, '__init__.py'))) continue;
     const files = [];
-    const walk = (directory, prefix) => {
+    const walk = (directory, prefix, extension) => {
       for (const entry of readdirSync(directory).sort()) {
         if (entry === '__pycache__') continue;
         const path = join(directory, entry);
-        if (statSync(path).isDirectory()) walk(path, `${prefix}${entry}/`);
-        else if (entry.endsWith('.py')) files.push({ file: `${prefix}${entry}`, path });
+        if (statSync(path).isDirectory()) walk(path, `${prefix}${entry}/`, extension);
+        else if (entry.endsWith(extension)) files.push({ file: `${prefix}${entry}`, path });
       }
     };
-    walk(code, '');
-    addons.set(name, files);
+    for (const { folder, marker, extension } of ADDON_PARTS) {
+      const directory = join(base, name, folder);
+      if (existsSync(join(directory, marker))) walk(directory, `${folder}/`, extension);
+    }
+    if (files.length > 0) addons.set(name, files);
   }
   return addons;
 }
@@ -333,7 +342,7 @@ async function vendorWheels() {
   console.log(`[python] ${files.length} wheels`);
 }
 
-/** Copies the Python code of the addons into `public/python/addons`, and lists their files in `addons.json`, by addon. */
+/** Copies what the Python runtime reads of the addons into `public/python/addons`, and lists their files in `addons.json`, by addon. */
 function vendorAddons() {
   const target = join(OUT, 'addons');
   rmSync(target, { recursive: true, force: true });
@@ -346,7 +355,7 @@ function vendorAddons() {
     listed[name] = files.map(({ file }) => file);
   }
   writeFileSync(join(OUT, 'addons.json'), JSON.stringify(listed, null, 2));
-  console.log(`[python] ${addonSources.size} addons with Python code`);
+  console.log(`[python] ${addonSources.size} addons with Python code or ways of asking`);
 }
 
 // Keep the public directory and its watched files in place. Removing the tree

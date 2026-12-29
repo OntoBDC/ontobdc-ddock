@@ -1,15 +1,12 @@
-import type { ToolCallRecord } from '@/ontobdc/tool/domain/model/tool';
 import type {
+  FeatureMessageOption,
   PythonCommandRequest,
   PythonCommandResult,
   PythonCommandUtterancesRequest,
-  PythonToolRequest,
-  PythonToolResult,
   PythonCommandUtterancesResult,
   PythonFeatureMessageRequest,
   PythonPackageVersionsRequest,
   PythonPackageVersionsResult,
-  FeatureMessageOption,
   PythonFeatureMessageResult,
 } from '@/ontobdc/shared/domain/model/python-command';
 import type { PythonLoadStage, PythonState } from '@/ontobdc/shared/domain/model/python-state';
@@ -120,6 +117,59 @@ type CoreEvents = {
   /** The active translation locale changed. */
   'presentation.main.locale.changed': { locale: string };
 
+  /** The person wrote a message to the assistant. */
+  'presentation.assistant.message.sent': { text: string };
+
+  /** The person wrote a message to the assistant that is not a command. */
+  'presentation.assistant.message.natural_language': { text: string; language: string };
+
+  /** The assistant started something the person waits for: its line counts the seconds until the next message. */
+  'presentation.assistant.activity.started': { label: string };
+  /** The assistant finished the thing the person was waiting for: the line that counted the seconds is taken away. */
+  'presentation.assistant.activity.finished': undefined;
+
+  /** The assistant has something to say: a message of its own, with the actions it offers as buttons, which the assistant draws. */
+  'presentation.assistant.reply.requested': {
+    text: string;
+    options?: FeatureMessageOption[];
+    /** What the message of the person may mean, each a button: a command, by the line that runs it, or an entity to open. */
+    suggestions?: Array<{ label: string; commandLine: string } | { label: string; open: { group: string; id: string } }>;
+    /** The reply says something went wrong: it is drawn as the error of a command. */
+    failed?: boolean;
+  };
+  /** The person chose one of the commands the assistant suggested, with the line that runs it. */
+  'presentation.assistant.suggestion.chosen': { commandLine: string };
+  /** Someone asks the box of the messages to hold this text, for the person to finish and send; the first value to say is selected. */
+  'presentation.assistant.input.fill.requested': { text: string };
+  /** A natural language prompt reached no catalog command above the minimum score. */
+  'presentation.assistant.intent.unmatched': { text: string; language: string };
+  /** A prompt that no catalog command matched also reached no greeting and no usage-ontology phrase above the minimum score. */
+  'presentation.assistant.phrase.unmatched': { text: string; language: string };
+  /** A prompt that no catalog command and no usage-ontology phrase matched also reached no option close enough to offer. */
+  'presentation.assistant.options.unmatched': { text: string; language: string };
+
+  /** A command the person wrote to the assistant ran: its answer, and the help when it failed without its own usage. */
+  'presentation.assistant.command.shown': {
+    command: string;
+    result: CommandExecutionResult;
+    failed: boolean;
+    help?: CommandExecutionResult;
+  };
+
+  /** The assistant started working on a message of the person; `id` is the one of that work. */
+  'presentation.assistant.thinking.started': { id: string };
+  /** The assistant stopped working on a message of the person; `id` is the one of the work that started. */
+  'presentation.assistant.thinking.finished': { id: string };
+
+  /** A command the person wrote to the assistant created an entity, read back with the listing of its facade. */
+  'presentation.assistant.entity.created': {
+    requestId: string;
+    entity: EntityItem;
+    listing: Record<string, 'title' | 'summary'>;
+  };
+  /** The entity a command of the assistant created could not be read back for its card. */
+  'presentation.assistant.entity.failed': { requestId: string; message: string };
+
   /** Home requests a container operation; container adapters handle the request. */
   'presentation.container.open.requested': undefined;
   'presentation.container.new.requested': { name: string };
@@ -221,20 +271,10 @@ type CoreEvents = {
   'presentation.brasidatacenter.message.requested': PythonFeatureMessageRequest;
   'presentation.brasidatacenter.message.completed': PythonFeatureMessageResult;
   'presentation.brasidatacenter.message.failed': { requestId: string; message: string };
-  /** Correlated lookups of the ways of asking for the commands, in the usage ontology; no container mount involved. */
+  /** The ways of asking for the commands, in the usage ontology, of one language. */
   'presentation.brasidatacenter.utterances.requested': PythonCommandUtterancesRequest;
   'presentation.brasidatacenter.utterances.completed': PythonCommandUtterancesResult;
   'presentation.brasidatacenter.utterances.failed': { requestId: string; message: string };
-  /** Correlated calls of the tools of InfoBIM in the runtime (the catalog, the check of a call, the answer of a command); no container mount involved. */
-  'presentation.assistant.tool.requested': PythonToolRequest;
-  'presentation.assistant.tool.completed': PythonToolResult;
-  'presentation.assistant.tool.failed': { requestId: string; message: string };
-  /** A turn with a language model that may call the tools of InfoBIM: what the person wrote, how it ended, and the question a call that changes the project asks before it runs. */
-  'presentation.assistant.tool.turn.requested': { requestId: string; message: string; language: string; confirmMutations: boolean };
-  'presentation.assistant.tool.turn.answered': { requestId: string; state: string; text: string; calls: ToolCallRecord[] };
-  'presentation.assistant.tool.turn.failed': { requestId: string; message: string };
-  'presentation.assistant.tool.confirmation.requested': { requestId: string; confirmationId: string; name: string; arguments: Record<string, unknown>; argv: string[] };
-  'presentation.assistant.tool.confirmation.answered': { confirmationId: string; allowed: boolean };
   /** Ask the runtime which versions of these packages are installed in it. */
   'presentation.python.packages.requested': PythonPackageVersionsRequest;
   'presentation.python.packages.completed': PythonPackageVersionsResult;
@@ -393,33 +433,6 @@ type CoreEvents = {
   'presentation.main.code.failure': { requestId: string; result: CommandExecutionResult | null; message: string };
   /** The command was rejected before running, with the reason. */
   'presentation.main.command.invalid': { requestId: string; reason: string };
-
-  /** The person wrote a message to the assistant. */
-  'presentation.assistant.message.sent': { text: string };
-  /** Someone took a message of the person and is working on it: the assistant shows that it is writing, until the same id is finished. */
-  'presentation.assistant.thinking.started': { id: string };
-  /** What was taken is over: its answer is in the conversation, or it failed. An id that was not started is nothing to the assistant. */
-  'presentation.assistant.thinking.finished': { id: string };
-  /**
-   * A command the person wrote to the assistant created an entity: the entity as the container keeps it now, and the role its facade
-   * gives each field in the card of a listing (`title` or `summary`), by the identifier of the field. `requestId` is the one of the command.
-   */
-  'presentation.assistant.entity.created': { requestId: string; entity: EntityItem; listing: Record<string, 'title' | 'summary'> };
-  /** The entity a command of the assistant created could not be read back, or its facade could not; the message says why. */
-  'presentation.assistant.entity.failed': { requestId: string; message: string };
-  /** The assistant has something to say: a message of its own, with the actions it offers as buttons, which the assistant draws. */
-  'presentation.assistant.reply.requested': {
-    text: string;
-    options?: FeatureMessageOption[];
-    /** What the message of the person may mean, each a button: a command, by the line that runs it, or an entity to open. */
-    suggestions?: Array<{ label: string; commandLine: string } | { label: string; open: { group: string; id: string } }>;
-    /** The reply says something went wrong: it is drawn as the error of a command. */
-    failed?: boolean;
-  };
-  /** The person chose one of the commands the assistant suggested, with the line that runs it. */
-  'presentation.assistant.suggestion.chosen': { commandLine: string };
-  /** Someone asks the box of the messages to hold this text, for the person to finish and send; the first value to say is selected. */
-  'presentation.assistant.input.fill.requested': { text: string };
 
   /** Requests the light or dark color theme; does not mean it has been applied. */
   'presentation.main.theme.change.requested': { theme: 'light' | 'dark' };

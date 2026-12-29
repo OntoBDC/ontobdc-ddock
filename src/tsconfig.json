@@ -7,10 +7,12 @@
     "strict": true,
     "noEmit": true,
     "skipLibCheck": true,
+    "resolveJsonModule": true,
     "types": ["vite/client"],
     "paths": {
       "@/*": ["./*"]
     }
   },
-  "include": ["ontobdc/**/*.ts", "plugin/**/*.ts", "addon/**/*.ts", "vite.config.ts"]
+  "include": ["ontobdc/**/*.ts", "plugin/**/*.ts", "addon/**/*.ts", "vite.config.ts"],
+  "exclude": ["**/node_modules", "addon/*/ddock/tests"]
 }

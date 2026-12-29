@@ -1,5 +1,5 @@
 import { dateInWords } from '@/ontobdc/shared/adapter/date-in-words';
-import { ontologyMessages } from '@/ontobdc/shared/adapter/assistant-message';
+import { ontologyMessages } from '@/ontobdc/shared/adapter/ontology-message';
 import { containerTitle } from '@/ontobdc/shared/adapter/container-title';
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import { isHomeTabOpen } from '@/ontobdc/shared/adapter/home-tab';
@@ -33,8 +33,7 @@ export class OnContainerLocalOpenedHome {
   /**
    * Asks the ontology for the message of today, with the weekday, the day, the month and the year of the date of now, and then for
    * the one of the container, with what it is called, its title and its description when it has one, all in the language of the
-   * screen, and hands their texts to the Home tab in that order. Nothing is asked when the tab is not open: a phone has none,
-   * and on the desktop the person may have closed it.
+   * screen, and hands their texts to the Home tab in that order. Nothing is asked when the tab is not open: the person may have closed it.
    *
    * The messages about a project of the server are not the application's to say: the server says them, so an update of one says nothing.
    *

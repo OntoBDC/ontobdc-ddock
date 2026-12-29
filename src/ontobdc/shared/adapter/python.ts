@@ -6,11 +6,11 @@ import { commandWritesToMount } from '@/ontobdc/shared/adapter/python-sync';
 import type { PythonWorkerRequest, PythonWorkerResponse } from '@/ontobdc/shared/domain/model/python-message';
 import type { PythonLoadStage } from '@/ontobdc/shared/domain/model/python-state';
 
-type PendingKind = 'command' | 'feature-message' | 'command-utterances' | 'package-versions' | 'tool';
+type PendingKind = 'command' | 'feature-message' | 'command-utterances' | 'package-versions';
 
 const UNAVAILABLE = 'Python is unavailable. Reload the page to start it.';
-/** Why a queued command that a newer identical one replaced is told to have failed: the newer one will give the same answer. */
-export const SUPERSEDED = 'A newer identical command replaced this queued command.';
+/** Why a queued request that changes something, or is not a command, is told to have failed when a newer identical one replaces it. */
+const SUPERSEDED = 'A newer identical command replaced this queued command.';
 /** What the queue shows for a command that did not reach the interpreter: its answer was already known. */
 const CACHED = 'cache';
 
@@ -23,8 +23,8 @@ export function initPython(): () => void {
   /** Every request the queue holds or runs, by the kind of answer it waits for. */
   const kinds = new Map<string, PendingKind>();
   /**
-   * The requests that asked for what is already running, by the id of the one running: they are not queued,
-   * and get the answer of the running one, as if they had run themselves.
+   * The requests that get the answer of another one, as if they had run themselves, by the id of that one: the ones
+   * that asked for what is already running, and the waiting reads a newer copy took the place of.
    */
   const followers = new Map<string, string[]>();
   /** Under which key the answer of each command that only reads is to be kept, by the request that asked for it. */
@@ -38,8 +38,6 @@ export function initPython(): () => void {
       eventBus.publish('presentation.brasidatacenter.message.failed', 'python', { requestId, message });
     } else if (kind === 'command-utterances') {
       eventBus.publish('presentation.brasidatacenter.utterances.failed', 'python', { requestId, message });
-    } else if (kind === 'tool') {
-      eventBus.publish('presentation.assistant.tool.failed', 'python', { requestId, message });
     } else if (kind === 'package-versions') {
       eventBus.publish('presentation.python.packages.failed', 'python', { requestId, message });
     } else {
@@ -95,8 +93,12 @@ export function initPython(): () => void {
       return;
     }
     if (cacheKey !== undefined) cacheKeys.set(requestId, cacheKey);
+    // Only the reading commands have a cache key: it tells apart the same words on another container.
+    const answersReplaced = cacheKey !== undefined;
     const replacedItems = queue.submit({
       item: { requestId, label, status: 'queued' },
+      identity: cacheKey ?? label,
+      answersReplaced,
       run: () => {
         // Read now, not when it was asked: a command that changes the container may have dropped it while this one waited its turn.
         const cached = cacheKey === undefined ? undefined : commandCache.get(cacheKey);
@@ -105,6 +107,7 @@ export function initPython(): () => void {
           cacheKeys.delete(requestId);
           queue.settle(requestId, 'done', CACHED);
           eventBus.publish('presentation.python.command.completed', 'python', { requestId, ...cached });
+          releaseFollowers(requestId, (follower) => eventBus.publish('presentation.python.command.completed', 'python', { requestId: follower, ...cached }));
           return;
         }
         const active = worker;
@@ -117,6 +120,14 @@ export function initPython(): () => void {
       },
     }, SUPERSEDED);
     replacedItems.forEach((replacedItem) => {
+      if (answersReplaced) {
+        followers.set(requestId, [
+          ...(followers.get(requestId) ?? []), replacedItem.requestId, ...(followers.get(replacedItem.requestId) ?? []),
+        ]);
+        followers.delete(replacedItem.requestId);
+        cacheKeys.delete(replacedItem.requestId);
+        return;
+      }
       const replacedKind = kinds.get(replacedItem.requestId);
       if (replacedKind === undefined) return;
       kinds.delete(replacedItem.requestId);
@@ -148,10 +159,6 @@ export function initPython(): () => void {
     eventBus.subscribe('presentation.brasidatacenter.utterances.requested', ({ payload }) => {
       if (!payload) return;
       submit(payload.requestId, `utterances ${payload.language}`, 'command-utterances', () => ({ type: 'command-utterances', ...payload }));
-    }),
-    eventBus.subscribe('presentation.assistant.tool.requested', ({ payload }) => {
-      if (!payload) return;
-      submit(payload.requestId, payload.operation, 'tool', () => ({ type: 'tool', ...payload }));
     }),
     eventBus.subscribe('presentation.python.packages.requested', ({ payload }) => {
       if (!payload) return;
@@ -221,18 +228,20 @@ export function initPython(): () => void {
             eventBus.publish('presentation.brasidatacenter.utterances.completed', 'python', {
               requestId: data.requestId, utterances: data.utterances, greetings: data.greetings,
             });
-          } else if (data.type === 'tool-result') {
-            queue.settle(data.requestId, 'done');
-            eventBus.publish('presentation.assistant.tool.completed', 'python', { requestId: data.requestId, json: data.json });
           } else if (data.type === 'package-versions-result') {
             queue.settle(data.requestId, 'done');
             eventBus.publish('presentation.python.packages.completed', 'python', {
               requestId: data.requestId, versions: data.versions,
             });
-          } else {
+          } else if (data.type === 'command-failed') {
             queue.settle(data.requestId, 'failed', data.message);
             publishFailure(kind, data.requestId, data.message);
             releaseFollowers(data.requestId, (follower) => publishFailure('command', follower, data.message));
+          } else {
+            const message = `The Python worker answered ${data.type}, which this application does not ask for.`;
+            queue.settle(data.requestId, 'failed', message);
+            publishFailure(kind, data.requestId, message);
+            releaseFollowers(data.requestId, (follower) => publishFailure('command', follower, message));
           }
         };
         worker.onerror = (event) => {

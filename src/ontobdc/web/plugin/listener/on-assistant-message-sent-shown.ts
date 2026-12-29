@@ -1,4 +1,4 @@
-import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
+import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 import { translate } from '@/ontobdc/shared/plugin/i18n';
 
@@ -22,11 +22,14 @@ export class OnAssistantMessageSentShown {
 
   /**
    * It takes no message: it only brings the tab to the front, and the message is still answered by the listener that takes
-   * it, or by the fallbacks when none does.
+   * it. On daybreak-release a tier-0 listener still runs even when `accepts` is false; `accepts` is asked only of a lower
+   * tier when a fallback is deciding whether someone already took the event.
    */
   static accepts(): boolean {
     return false;
   }
+
+  constructor(_event: AppEvent) {}
 
   /** Asks for the tab of the assistant, which activates it when it is there; on a phone, a tab asked for also closes the menu. */
   run(): void {

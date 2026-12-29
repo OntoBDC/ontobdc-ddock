@@ -1,11 +1,14 @@
-import type { SetUpGroupTableStateValue } from './state';
+import type { ProcessStatePort, StateEvaluatorPort, StateTransitionHandlerPort } from '@/ontobdc/shared/domain/model/worker';
 
-/** What the statechart's guards and actions ask of the machine. */
-export interface SetUpGroupTableHandlerPort {
-  /** Whether the machine may go from its current state to this one. */
-  canTransitTo(state: SetUpGroupTableStateValue): boolean;
-  /** Records that the machine entered the state. */
-  performStateTransition(state: SetUpGroupTableStateValue): void;
+/** Base contract of the states of set_up_group_table. */
+export type SetUpGroupTableProcessStatePort = ProcessStatePort;
+
+/** Says which state a run of set_up_group_table is already in. */
+export type SetUpGroupTableStateEvaluatorPort = StateEvaluatorPort<SetUpGroupTableProcessStatePort>;
+
+export interface SetUpGroupTableStateTransitionHandlerPort extends StateTransitionHandlerPort<SetUpGroupTableProcessStatePort> {
+  /** Walks the statechart to a final state. */
+  execute(): Promise<SetUpGroupTableProcessStatePort>;
 }
 
 /** What setting up the table of a group is asked with. */

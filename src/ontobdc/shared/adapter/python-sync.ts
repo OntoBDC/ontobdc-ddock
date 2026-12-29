@@ -116,17 +116,20 @@ const WITHOUT_CONTAINER: Array<{ component?: string; flags: string[] }> = [
   { component: 'container', flags: ['--list', '-l'] },
   { component: 'storage', flags: ['--inspect'] },
   { component: 'job', flags: ['--list', '-l'] },
-  { component: 'context', flags: ['--describe'] },
+  { component: 'context', flags: ['--describe', '--entity', '--term'] },
 ];
 
 /**
  * Whether the command needs a container to run in. Only the ones listed as running with none do not: a command that is
  * not there is told so before it runs, in the words of the interface, and not left to fail by itself in an empty directory.
  * `ontobdc container --entity <type> --list` lists the entities of a container, so it is not `ontobdc container --list`.
+ * `ontobdc context --entity` and `ontobdc context --term` read the dictionary of the ontologies, which is not in a container,
+ * and they do not take `--container`. `ontobdc context --container` does, and needs one.
  */
 export function commandNeedsContainer(argv: string[]): boolean {
-  // What the ontologies say of a term (`context --entity <term> --describe`) is not in a container, though it names an entity.
-  if (argv.includes('--entity') && !(argv[1] === 'context' && argv.includes('--describe'))) return true;
+  // The dictionary of the ontologies (`context --entity`, `context --term`, `context --describe`) is not in a container, though it may name an entity.
+  if (argv[1] === 'context' && (argv.includes('--entity') || argv.includes('--term') || argv.includes('--describe'))) return false;
+  if (argv.includes('--entity')) return true;
   return !WITHOUT_CONTAINER.some(({ component, flags }) =>
     (component === undefined ? argv[1]?.startsWith('-') === true : argv[1] === component) && flags.some((flag) => argv.includes(flag)));
 }

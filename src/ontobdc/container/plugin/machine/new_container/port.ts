@@ -1,11 +1,14 @@
-import type { NewContainerStateValue } from './state';
+import type { ProcessStatePort, StateEvaluatorPort, StateTransitionHandlerPort } from '@/ontobdc/shared/domain/model/worker';
 
-/** What the statechart's guards and actions ask of the machine. */
-export interface NewContainerHandlerPort {
-  /** Whether the machine may go from its current state to this one. */
-  canTransitTo(state: NewContainerStateValue): boolean;
-  /** Records that the machine entered the state. */
-  performStateTransition(state: NewContainerStateValue): void;
+/** Base contract of the states of new_container. */
+export type NewContainerProcessStatePort = ProcessStatePort;
+
+/** Says which state a run of new_container is already in. */
+export type NewContainerStateEvaluatorPort = StateEvaluatorPort<NewContainerProcessStatePort>;
+
+export interface NewContainerStateTransitionHandlerPort extends StateTransitionHandlerPort<NewContainerProcessStatePort> {
+  /** Walks the statechart to a final state. */
+  execute(): Promise<NewContainerProcessStatePort>;
 }
 
 /** What a new container is asked with. */

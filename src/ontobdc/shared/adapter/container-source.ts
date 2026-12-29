@@ -28,6 +28,8 @@ export type ContainerSource = {
    * container does not state where it is (it can be moved or copied), so the place is the runtime's.
    */
   location: string;
+  /** The workspace root, when the container is a folder of it and the root has to stay mounted. */
+  root?: FileSystemDirectoryHandle;
   read(path: string): Promise<File | null>;
   mount(path: string): Promise<PythonMount>;
 };
@@ -44,8 +46,16 @@ export function directorySource(handle: FileSystemDirectoryHandle): ContainerSou
 export function workspaceContainerSource(container: FileSystemDirectoryHandle, root: FileSystemDirectoryHandle): ContainerSource {
   return {
     ...sourceOf(container, container, `${RUNTIME_STORAGE}/${root.name}/${container.name}`),
+    root,
     mount: async (path: string) => ({ path: parentDirectoryOf(path), handle: root }),
   };
+}
+
+/** The folder a path of the runtime is in. */
+export function parentDirectoryOf(path: string): string {
+  const separator = path.lastIndexOf('/');
+  if (separator <= 0) throw new Error('The container location must be an absolute path below a root directory.');
+  return path.slice(0, separator);
 }
 
 function sourceOf(handle: FileSystemDirectoryHandle, folder: FileSystemDirectoryHandle, location: string): ContainerSource {
@@ -110,16 +120,12 @@ export async function openContainer(source: ContainerSource, sourceId: string, k
       parts: paths.length,
       inspect,
       folder: source.folder ?? mount.handle,
+      location,
+      ...(source.root ? { root: source.root } : {}),
     };
     eventBus.publish('presentation.container.files.found', sourceId, { nodes: pathsToTree(paths) });
     eventBus.publish(kind === 'local' ? 'presentation.container.local.opened' : 'presentation.container.remote.opened', sourceId, container);
   } catch (error) {
     failed('inspect-failed', source.name, error);
   }
-}
-
-function parentDirectoryOf(path: string): string {
-  const separator = path.lastIndexOf('/');
-  if (separator <= 0) throw new Error('The container location must be an absolute path below a root directory.');
-  return path.slice(0, separator);
 }

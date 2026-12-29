@@ -4,9 +4,6 @@ import { RemoteContainerRepository } from '@/ontobdc/shared/adapter/remote-conta
 
 const SOURCE = 'server-runtime';
 
-/** The assistant of the browser matches a message with the ways of asking for the commands; at the server, the server understands it. */
-const UTTERANCES_NOT_READ = 'The ways of asking for the commands are not read in the browser when the application runs at the server: the server understands the messages.';
-
 /** The URL of a route of the server that is not of a project: `/messages`, `/versions`. */
 function routeUrl(route: string): URL {
   const url = new URL(Config.url('server.url'));
@@ -38,10 +35,6 @@ export function initServerRuntime(): () => void {
         (messages) => eventBus.publish('presentation.brasidatacenter.message.completed', SOURCE, { requestId, messages }),
         (error: unknown) => eventBus.publish('presentation.brasidatacenter.message.failed', SOURCE, { requestId, message: reasonOf(error) }),
       );
-    }),
-    eventBus.subscribe('presentation.brasidatacenter.utterances.requested', ({ payload }) => {
-      if (!payload) return;
-      eventBus.publish('presentation.brasidatacenter.utterances.failed', SOURCE, { requestId: payload.requestId, message: UTTERANCES_NOT_READ });
     }),
     eventBus.subscribe('presentation.python.packages.requested', ({ payload }) => {
       if (!payload) return;

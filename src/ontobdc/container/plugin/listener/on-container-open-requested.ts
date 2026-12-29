@@ -1,7 +1,7 @@
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { Runtime } from '@/ontobdc/shared/adapter/runtime';
 import { directorySource, openContainer } from '@/ontobdc/shared/adapter/container-source';
-import { OpenContainerMachine } from '@/ontobdc/container/plugin/machine/open_container/machine';
+import { OpenContainerStateTransitionHandler } from '@/ontobdc/container/plugin/machine/open_container/machine';
 import { ContainerCreationCancelledError } from '@/ontobdc/shared/domain/exception/container-creation';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
@@ -44,7 +44,7 @@ export class OnContainerOpenRequested {
    */
   private async chooseFolder(): Promise<void> {
     try {
-      const machine = new OpenContainerMachine();
+      const machine = new OpenContainerStateTransitionHandler();
       await machine.execute();
       const container = machine.containerFolder();
       if (!container) throw new Error('There is no folder of the container to open.');

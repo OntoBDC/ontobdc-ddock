@@ -1,9 +1,9 @@
 import { quoted, requestCommand } from '@/ontobdc/shared/adapter/command-request';
+import { createsEntity } from '@/ontobdc/shared/adapter/command-creates-entity';
 import { entityGroupsOf } from '@/ontobdc/shared/adapter/container-format';
 import { afterEntityCreated } from '@/ontobdc/shared/adapter/entity-created';
 import { eventBus, type AppEvent } from '@/ontobdc/shared/adapter/event-bus';
 import type { Facade } from '@/ontobdc/shared/adapter/facade-labels';
-import { createsEntity, MESSAGE_COMMAND_SOURCE } from '@/ontobdc/shared/adapter/message-command';
 import { CONTAINER_ENTITY_COMMAND } from '@/ontobdc/shared/domain/model/container-command';
 import type { CommandExecutionResult } from '@/ontobdc/shared/domain/model/command-execution';
 import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
@@ -12,6 +12,8 @@ import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 const COMMAND_REQUESTED = 'presentation.main.command.requested';
 type CommandRequested = AppEventMap[typeof COMMAND_REQUESTED];
 const SOURCE = 'container_on_assistant_entity_created';
+/** The source StandardAssistantCommandTurn uses when it asks for a command. */
+const ASSISTANT_COMMAND_SOURCE = 'assistant_command_turn';
 
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === 'object' && value !== null && !Array.isArray(value);
 
@@ -47,7 +49,7 @@ export class OnAssistantEntityCreated {
   /** Whether the command was written to the assistant and creates an entity. */
   static accepts(event: AppEvent): boolean {
     const request = event.payload as CommandRequested | undefined;
-    return event.source === MESSAGE_COMMAND_SOURCE && request !== undefined && createsEntity(request.command);
+    return event.source === ASSISTANT_COMMAND_SOURCE && request !== undefined && createsEntity(request.command);
   }
 
   /** Waits for the answer of the command; when it worked, reads the entity it created back, and the facade of its type. */
@@ -80,7 +82,7 @@ export class OnAssistantEntityCreated {
 
       // The type is the one the container says the entity is: the command may name it otherwise (by its identifier, or not at all, as
       // the creation of an annotation does).
-      const facade = contentOf(await requestCommand(`ontobdc context --entity ${quoted(entity.type)} --inspect`, SOURCE), `The facade of ${entity.type}`) as unknown as Facade;
+      const facade = contentOf(await requestCommand(`ontobdc context --entity ${quoted(entity.type)} --inspect`, SOURCE, { container: 'none' }), `The facade of ${entity.type}`) as unknown as Facade;
       if (!Array.isArray(facade.fields)) throw new Error(`The facade of ${entity.type} has no fields.`);
       const listing = Object.fromEntries(facade.fields.flatMap((field) => (field.listing ? [[field.identifier, field.listing] as const] : [])));
 
