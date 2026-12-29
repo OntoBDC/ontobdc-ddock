@@ -318,6 +318,7 @@ export const esES: Messages = {
   'assistant.optionsUnmatched': 'Lo siento, no logré entender lo que quisiste decir. ¿Puedes explicarlo de otra forma?',
   'assistant.box.module': 'Módulo',
   'assistant.loading': 'Cargando los módulos…',
+  'assistant.welcome.loading': 'Cargando...',
   'assistant.typing': 'El asistente está escribiendo…',
   'assistant.error': 'No se pudieron listar los módulos.',
 
@@ -377,7 +378,7 @@ export const esES: Messages = {
   'result.key.finished': "Terminado",
   'result.key.identifier': "Identificador",
   'result.key.reply_of': "Respuesta a",
-  'result.none': '—',
+  'result.none': '·',
   'health.heading': "Salud {of_the_kind}",
   'inspect.heading': "Inspección {of_the_kind}",
   'usage.heading': 'Espacio utilizado',

@@ -521,6 +521,8 @@
   }
   .assistant-python { display: flex; align-items: center; gap: 8px; padding: 0 12px 12px; color: var(--text-muted); font-size: 12px; box-sizing: border-box; }
   .assistant-python[hidden] { display: none; }
+  .assistant-welcome-loading { display: flex; align-items: center; gap: 12px; padding: 12px; color: var(--text-secondary); font-size: 14px; }
+  .assistant-welcome-loading[hidden] { display: none; }
   .assistant-options { display: flex; flex-wrap: wrap; gap: 8px; }
   .assistant-option { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; background: var(--surface-message); border: 1px solid var(--border-subtle); border-radius: 14px; color: var(--text); font: inherit; font-size: 13px; cursor: pointer; }
   .assistant-option:hover:not(:disabled), .assistant-option:focus-visible { background: var(--surface-hover); outline: none; }

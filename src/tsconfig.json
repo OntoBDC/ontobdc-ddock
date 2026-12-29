@@ -13,6 +13,6 @@
       "@/*": ["./*"]
     }
   },
-  "include": ["ontobdc/**/*.ts", "plugin/**/*.ts", "addon/**/*.ts", "vite.config.ts"],
+  "include": ["ontobdc/**/*.ts", "plugin/**/*.ts", "addon/**/*.ts", "vite.config.ts", "override-html.ts"],
   "exclude": ["**/node_modules", "addon/*/ddock/tests"]
 }

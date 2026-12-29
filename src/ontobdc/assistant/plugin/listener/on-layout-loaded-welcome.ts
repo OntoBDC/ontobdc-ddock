@@ -12,7 +12,7 @@ export class OnLayoutLoadedWelcome {
   static readonly METADATA: ListenerMetadata = {
     id: SOURCE,
     logical_component: 'assistant',
-    description: 'Shows the welcome of the assistant on the mobile layout, with the Login and Connect remotely buttons, once the layout is mounted.',
+    description: 'Shows the welcome of the assistant on the mobile layout, with the Login and Connect remotely buttons, once the layout is mounted, and keeps a loading spinner in the assistant until that welcome appears or the load fails.',
     arguments: [
       {
         listen: [LAYOUT_LOADED],
@@ -39,11 +39,16 @@ export class OnLayoutLoadedWelcome {
     const ports = currentMobileWelcomePorts();
     const language = ports.locale.language();
     if (!language.trim()) throw new Error('The mobile welcome of the assistant has no language.');
-    await new AssistantMobileWelcomeStateTransitionHandler({
-      requestId: crypto.randomUUID(),
-      etl: new Etl(),
-      parameters: { [Request.LANGUAGE_KEY]: language },
-      ports,
-    }).execute();
+    ports.presentation.loadingStarted();
+    try {
+      await new AssistantMobileWelcomeStateTransitionHandler({
+        requestId: crypto.randomUUID(),
+        etl: new Etl(),
+        parameters: { [Request.LANGUAGE_KEY]: language },
+        ports,
+      }).execute();
+    } finally {
+      ports.presentation.loadingFinished();
+    }
   }
 }

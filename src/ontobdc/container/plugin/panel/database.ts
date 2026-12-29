@@ -95,7 +95,7 @@ export default function makeDatabase(): Mountable {
     button.type = 'button';
     button.className = 'tree-item';
     button.textContent = label;
-    button.title = [entity.type, entity.id].filter(Boolean).join(' — ');
+    button.title = [entity.type, entity.id].filter(Boolean).join(' · ');
 
     const more = document.createElement('button');
     more.type = 'button';

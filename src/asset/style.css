@@ -76,6 +76,11 @@
   background: transparent;
   z-index: 10;
   transition: background-color 0.15s ease;
+  /* A finger that drags the splitter resizes the panel: the browser does not take it to scroll or to zoom, nor selects what is around. */
+  touch-action: none;
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
 }
 
 .splitter::after {
@@ -136,6 +141,13 @@
 .splitter-vertical.dragging::after {
   background: var(--accent);
   height: 2px;
+}
+
+/* A finger has no arrow to say where the splitter is, and is wider than a mouse: more of it is taken, and it is seen while it is held. */
+@media (pointer: coarse) {
+  :root { --splitter-hit-area: 12px; }
+  .splitter-horizontal.dragging::after { width: 4px; }
+  .splitter-vertical.dragging::after { height: 4px; }
 }
 
 .surface-pane .pane-body { background: var(--surface); }

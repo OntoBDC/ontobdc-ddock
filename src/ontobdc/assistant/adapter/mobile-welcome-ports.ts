@@ -1,13 +1,14 @@
 import type { AssistantMobileWelcomePorts } from '@/ontobdc/assistant/plugin/machine/assistant_mobile_welcome/port';
 import { runFeatureMessageQuery, waitForPythonReady } from '@/ontobdc/shared/adapter/command';
 import { Config } from '@/ontobdc/shared/adapter/config';
+import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import { isMobile } from '@/ontobdc/shared/adapter/viewport';
 import { getLocale } from '@/ontobdc/shared/plugin/i18n';
 
 const SOURCE = 'assistant_mobile_welcome';
 const LAYOUT_LOADED = 'presentation.main.layout.loaded';
 
-/** The ports of the running application: the viewport, the feature ontology of the mobile layout, and the language of the screen. */
+/** The ports of the running application: the viewport, the feature ontology of the mobile layout, the language of the screen, and the spinner of the assistant. */
 export function productionMobileWelcomePorts(): AssistantMobileWelcomePorts {
   return {
     layout: { mobile: isMobile },
@@ -21,6 +22,14 @@ export function productionMobileWelcomePorts(): AssistantMobileWelcomePorts {
     locale: {
       language: getLocale,
       applicationWelcome: (language) => Config.lang('applicationWelcome', language),
+    },
+    presentation: {
+      loadingStarted() {
+        eventBus.publish('presentation.assistant.welcome.loading.started', SOURCE);
+      },
+      loadingFinished() {
+        eventBus.publish('presentation.assistant.welcome.loading.finished', SOURCE);
+      },
     },
   };
 }

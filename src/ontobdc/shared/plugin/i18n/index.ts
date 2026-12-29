@@ -79,7 +79,7 @@ function detectLocale(): Locale {
  * language, and the description is the `override.metadata.description` of the language.
  */
 function applyHead(locale: Locale): void {
-  document.title = `${Config.text('override.title')} — ${Config.localized('override.subtitle', locale)}`;
+  document.title = `${Config.text('override.title')} · ${Config.localized('override.subtitle', locale)}`;
   let description = document.head.querySelector<HTMLMetaElement>('meta[name="description"]');
   if (description === null) {
     description = document.createElement('meta');

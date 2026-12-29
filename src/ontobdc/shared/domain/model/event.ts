@@ -123,6 +123,11 @@ type CoreEvents = {
   /** The person wrote a message to the assistant that is not a command. */
   'presentation.assistant.message.natural_language': { text: string; language: string };
 
+  /** The mobile welcome of the assistant started loading: the assistant shows a spinner until it appears or the load fails. */
+  'presentation.assistant.welcome.loading.started': undefined;
+  /** The mobile welcome of the assistant finished loading, whether it was shown or it failed: the spinner is taken away. */
+  'presentation.assistant.welcome.loading.finished': undefined;
+
   /** The assistant started something the person waits for: its line counts the seconds until the next message. */
   'presentation.assistant.activity.started': { label: string };
   /** The assistant finished the thing the person was waiting for: the line that counted the seconds is taken away. */

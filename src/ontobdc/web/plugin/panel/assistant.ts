@@ -53,6 +53,36 @@ export default function makeAssistant(): Mountable {
   chat.className = 'assistant-chat';
   element.appendChild(chat);
 
+  // On a phone the welcome waits for the Python runtime: a spinner fills the empty conversation until that welcome, or any assistant message, appears.
+  const welcomeLoading = document.createElement('div');
+  welcomeLoading.className = 'assistant-welcome-loading';
+  welcomeLoading.hidden = true;
+  welcomeLoading.setAttribute('role', 'status');
+  welcomeLoading.setAttribute('aria-live', 'polite');
+  const welcomeSpinner = document.createElement('span');
+  welcomeSpinner.className = 'home-spinner';
+  welcomeSpinner.setAttribute('aria-hidden', 'true');
+  const welcomeLoadingLabel = document.createElement('span');
+  welcomeLoadingLabel.className = 'assistant-welcome-loading-label';
+  welcomeLoading.append(welcomeSpinner, welcomeLoadingLabel);
+  chat.appendChild(welcomeLoading);
+  const hideWelcomeLoading = (): void => {
+    welcomeLoading.hidden = true;
+  };
+  const showWelcomeLoading = (): void => {
+    if (!isMobile()) return;
+    welcomeLoadingLabel.textContent = translate('assistant.welcome.loading');
+    welcomeLoading.hidden = false;
+    chat.appendChild(welcomeLoading);
+    showEnd();
+  };
+  const unsubscribeWelcomeLoadingStarted = eventBus.subscribe('presentation.assistant.welcome.loading.started', () => {
+    showWelcomeLoading();
+  });
+  const unsubscribeWelcomeLoadingFinished = eventBus.subscribe('presentation.assistant.welcome.loading.finished', () => {
+    hideWelcomeLoading();
+  });
+
   const showEnd = (): void => {
     requestAnimationFrame(() => {
       element.scrollTop = element.scrollHeight;
@@ -66,6 +96,7 @@ export default function makeAssistant(): Mountable {
   typing.setAttribute('aria-label', translate('assistant.typing'));
   typing.append(...[0, 1, 2].map(() => document.createElement('span')));
   const append = (node: Node): void => {
+    hideWelcomeLoading();
     chat.appendChild(node);
     if (typing.isConnected) chat.appendChild(typing);
     showEnd();
@@ -120,6 +151,7 @@ export default function makeAssistant(): Mountable {
   // What the person wrote is a plain text, drawn at the right.
   const unsubscribeMessage = eventBus.subscribe('presentation.assistant.message.sent', ({ payload }) => {
     if (!payload) return;
+    hideWelcomeLoading();
     const bubble = document.createElement('p');
     bubble.className = 'assistant-bubble';
     bubble.textContent = payload.text;
@@ -179,6 +211,7 @@ export default function makeAssistant(): Mountable {
   // What the assistant says: the text, the actions it offers as buttons, and the commands a prompt may mean.
   const unsubscribeReply = eventBus.subscribe('presentation.assistant.reply.requested', ({ payload }) => {
     if (!payload) return;
+    hideWelcomeLoading();
     const bubble = document.createElement('p');
     bubble.className = payload.failed ? 'assistant-bubble assistant-result' : 'assistant-bubble';
     if (payload.failed) bubble.dataset.failed = 'true';
@@ -283,6 +316,8 @@ export default function makeAssistant(): Mountable {
   return {
     element,
     dispose: () => {
+      unsubscribeWelcomeLoadingStarted();
+      unsubscribeWelcomeLoadingFinished();
       unsubscribeMessage();
       unsubscribeFailure();
       window.clearInterval(intervalId);

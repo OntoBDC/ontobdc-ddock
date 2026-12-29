@@ -314,6 +314,7 @@ export const en = {
   'assistant.optionsUnmatched': "Sorry, I couldn't understand what you meant. Could you explain it another way?",
   'assistant.box.module': 'Module',
   'assistant.loading': 'Loading modules…',
+  'assistant.welcome.loading': 'Loading...',
   'assistant.typing': 'The assistant is writing…',
   'assistant.error': 'Could not list the modules.',
 
@@ -373,7 +374,7 @@ export const en = {
   'result.key.finished': "Finished",
   'result.key.identifier': "Identifier",
   'result.key.reply_of': "Reply to",
-  'result.none': '—',
+  'result.none': '·',
   'health.heading': "Health of {the_kind}",
   'inspect.heading': "Inspection of {the_kind}",
   'usage.heading': 'Space used',

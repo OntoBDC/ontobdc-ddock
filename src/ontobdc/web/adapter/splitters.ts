@@ -63,8 +63,12 @@ function setupSplitter(splitter: HTMLElement): void {
     return clamped;
   };
 
-  const onMouseDown = (e: MouseEvent): void => {
+  // Pointer events are the same for the mouse, the finger and the pen. The splitter captures the one that pressed it, so it hears
+  // its moves wherever they go; a second finger is not of this drag.
+  const onPointerDown = (e: PointerEvent): void => {
+    if (isDragging || !e.isPrimary || e.button !== 0) return;
     e.preventDefault();
+    splitter.setPointerCapture(e.pointerId);
     isDragging = true;
     splitter.classList.add('dragging');
     document.body.style.userSelect = 'none';
@@ -81,12 +85,13 @@ function setupSplitter(splitter: HTMLElement): void {
       previousValue: startValue,
     });
 
-    document.addEventListener('mousemove', onMouseMove);
-    document.addEventListener('mouseup', onMouseUp);
+    splitter.addEventListener('pointermove', onPointerMove);
+    // The capture is lost when the pointer is released, and also when the system takes it (a gesture of the tablet, a call).
+    splitter.addEventListener('lostpointercapture', onPointerEnd);
   };
 
-  const onMouseMove = (e: MouseEvent): void => {
-    if (!isDragging) return;
+  const onPointerMove = (e: PointerEvent): void => {
+    if (!isDragging || !e.isPrimary) return;
     const delta = config.dimension === 'width'
       ? (config.panel === 'llm' ? startPointer - e.clientX : e.clientX - startPointer)
       : (startPointer - e.clientY);
@@ -119,15 +124,15 @@ function setupSplitter(splitter: HTMLElement): void {
     }
   };
 
-  const onMouseUp = (): void => {
+  const onPointerEnd = (): void => {
     if (!isDragging) return;
     isDragging = false;
     splitter.classList.remove('dragging');
     document.body.style.userSelect = '';
     document.body.style.cursor = '';
 
-    document.removeEventListener('mousemove', onMouseMove);
-    document.removeEventListener('mouseup', onMouseUp);
+    splitter.removeEventListener('pointermove', onPointerMove);
+    splitter.removeEventListener('lostpointercapture', onPointerEnd);
 
     if (rafId !== null) {
       cancelAnimationFrame(rafId);
@@ -195,11 +200,11 @@ function setupSplitter(splitter: HTMLElement): void {
     }
   };
 
-  splitter.addEventListener('mousedown', onMouseDown);
+  splitter.addEventListener('pointerdown', onPointerDown);
   splitter.addEventListener('keydown', onKeyDown);
 }
 
-/** Wires every `.splitter` under `root` to resize its panel (mouse and keyboard). */
+/** Wires every `.splitter` under `root` to resize its panel (mouse, finger, pen and keyboard). */
 export function setupSplitters(root: ParentNode): void {
   root.querySelectorAll<HTMLElement>('.splitter').forEach((splitter) => setupSplitter(splitter));
 }

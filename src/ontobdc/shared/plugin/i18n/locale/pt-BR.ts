@@ -318,6 +318,7 @@ export const ptBR: Messages = {
   'assistant.optionsUnmatched': 'Desculpa, não consegui entender o que você quis dizer. Pode me explicar de outro jeito?',
   'assistant.box.module': 'Módulo',
   'assistant.loading': 'Carregando os módulos…',
+  'assistant.welcome.loading': 'Carregando...',
   'assistant.typing': 'O assistente está escrevendo…',
   'assistant.error': 'Não foi possível listar os módulos.',
 
@@ -377,7 +378,7 @@ export const ptBR: Messages = {
   'result.key.finished': "Terminado",
   'result.key.identifier': "Identificador",
   'result.key.reply_of': "Resposta a",
-  'result.none': '—',
+  'result.none': '·',
   'health.heading': "Saúde {of_the_kind}",
   'inspect.heading': "Inspeção {of_the_kind}",
   'usage.heading': 'Espaço utilizado',

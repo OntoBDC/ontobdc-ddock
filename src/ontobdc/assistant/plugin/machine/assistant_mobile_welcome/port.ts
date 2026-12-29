@@ -34,11 +34,18 @@ export type WelcomeLocalePort = {
   applicationWelcome(language: string): string;
 };
 
+/** Shows and hides the loading spinner of the assistant while the mobile welcome is on its way. */
+export type WelcomePresentationPort = {
+  loadingStarted(): void;
+  loadingFinished(): void;
+};
+
 /** The ports one mobile welcome reads the world through. Tests inject fixtures; production uses the adapters. */
 export type AssistantMobileWelcomePorts = {
   layout: WelcomeLayoutPort;
   ontology: WelcomeOntologyPort;
   locale: WelcomeLocalePort;
+  presentation: WelcomePresentationPort;
 };
 
 /** What one mobile welcome works on: its id in the ETL, what it was asked with, and the ports it reads. */
