@@ -7,6 +7,7 @@ import { watchAssistantWork } from '@/ontobdc/shared/adapter/assistant-work';
 import { isMobile } from '@/ontobdc/shared/adapter/viewport';
 import { getLocale, translate } from '@/ontobdc/shared/plugin/i18n';
 import { SUGGEST_ICON } from '@/ontobdc/shared/adapter/menu-icons';
+import { renderOptions } from '@/ontobdc/shared/adapter/message-options';
 import { messageNodes } from '@/ontobdc/shared/adapter/message-text';
 import { presentCommandResult, presentCreatedEntity } from '@/ontobdc/web/adapter/command-presentation';
 import { renderPlainMessage } from '@/ontobdc/web/adapter/terminal-message';
@@ -174,7 +175,8 @@ export default function makeAssistant(): Mountable {
   const unsubscribeCreatedFailed = eventBus.subscribe('presentation.assistant.entity.failed', ({ payload }) => {
     if (payload) say(payload.message, true);
   });
-  // What the assistant says of a natural language prompt: the text, and the commands it may mean as buttons.
+  const optionStops: Array<() => void> = [];
+  // What the assistant says: the text, the actions it offers as buttons, and the commands a prompt may mean.
   const unsubscribeReply = eventBus.subscribe('presentation.assistant.reply.requested', ({ payload }) => {
     if (!payload) return;
     const bubble = document.createElement('p');
@@ -182,6 +184,11 @@ export default function makeAssistant(): Mountable {
     if (payload.failed) bubble.dataset.failed = 'true';
     bubble.replaceChildren(...messageNodes(payload.text));
     append(bubble);
+    if (payload.options?.length) {
+      const options = renderOptions(payload.options, (message) => say(message, true));
+      optionStops.push(options.dispose);
+      append(options.element);
+    }
     if (payload.suggestions?.length) {
       const suggestions = document.createElement('div');
       suggestions.className = 'assistant-options';
@@ -286,6 +293,7 @@ export default function makeAssistant(): Mountable {
       unsubscribeCreated();
       unsubscribeCreatedFailed();
       stopWatching();
+      optionStops.forEach((stop) => stop());
       unsubscribeQueue.forEach((stop) => stop());
       element.remove();
     },

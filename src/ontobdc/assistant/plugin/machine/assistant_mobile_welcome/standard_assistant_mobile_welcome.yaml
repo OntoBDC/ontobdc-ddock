@@ -1,0 +1,64 @@
+statechart:
+  name: StandardAssistantMobileWelcome
+  label:
+    en: "Assistant Mobile Welcome"
+    pt-br: "Boas-vindas do Assistente no Celular"
+  description:
+    en: "Once the mobile layout is mounted, look up the welcome of the feature ontology and show it in the assistant with the Login and Connect remotely buttons."
+    pt-br: "Quando o layout do celular estiver montado, consulta a boas-vindas da ontologia e mostra-a no assistente com os botões Login e Conectar remotamente."
+
+  root state:
+    name: standard_assistant_mobile_welcome
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the mobile layout is received."
+          pt-br: "Estado inicial antes de o layout do celular ser recebido."
+        transitions:
+          - target: welcome_received
+            guard: handler.can_transit_to(to_state = AssistantMobileWelcomeProcessStatePort.WELCOME_RECEIVED)
+            action: handler.perform_state_transition(to_state = AssistantMobileWelcomeProcessStatePort.WELCOME_RECEIVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantMobileWelcomeProcessStatePort.UNDEFINED, to_state = AssistantMobileWelcomeProcessStatePort.WELCOME_RECEIVED)
+
+      - name: welcome_received
+        label:
+          en: "Welcome Received"
+          pt-br: "Boas-vindas Recebidas"
+        description:
+          en: "The mobile layout is mounted, and the language of the person is known."
+          pt-br: "O layout do celular está montado, e o idioma da pessoa é conhecido."
+        transitions:
+          - target: welcome_found
+            guard: handler.can_transit_to(to_state = AssistantMobileWelcomeProcessStatePort.WELCOME_FOUND)
+            action: handler.perform_state_transition(to_state = AssistantMobileWelcomeProcessStatePort.WELCOME_FOUND)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantMobileWelcomeProcessStatePort.WELCOME_RECEIVED, to_state = AssistantMobileWelcomeProcessStatePort.WELCOME_FOUND)
+
+      - name: welcome_found
+        label:
+          en: "Welcome Found"
+          pt-br: "Boas-vindas Encontradas"
+        description:
+          en: "The ontology answered the welcome of the mobile layout, with the Login and Connect remotely buttons."
+          pt-br: "A ontologia respondeu a boas-vindas do layout do celular, com os botões Login e Conectar remotamente."
+        transitions:
+          - target: welcome_shown
+            guard: handler.can_transit_to(to_state = AssistantMobileWelcomeProcessStatePort.WELCOME_SHOWN)
+            action: handler.perform_state_transition(to_state = AssistantMobileWelcomeProcessStatePort.WELCOME_SHOWN)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantMobileWelcomeProcessStatePort.WELCOME_FOUND, to_state = AssistantMobileWelcomeProcessStatePort.WELCOME_SHOWN)
+
+      - name: welcome_shown
+        label:
+          en: "Welcome Shown"
+          pt-br: "Boas-vindas Mostradas"
+        description:
+          en: "The assistant shows the welcome of the mobile layout and the buttons it offers."
+          pt-br: "O assistente mostra a boas-vindas do layout do celular e os botões que ela oferece."
+        type: final
