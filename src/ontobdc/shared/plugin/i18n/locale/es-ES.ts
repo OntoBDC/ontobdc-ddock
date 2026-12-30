@@ -36,6 +36,7 @@ export const esES: Messages = {
   'assistant.open.ambiguous': "Hay más de una con ese nombre. ¿Cuál?",
   'assistant.intent.suggested': '¿Quisiste decir alguna de estas?',
   'assistant.intent.needs_project': 'Entendí lo que pides, pero necesita un proyecto abierto.',
+  'assistant.server.needs_project': "Para responder, abre antes un proyecto del servidor.",
   'message.attach.files.noEntity': 'Abre una entidad para añadirle archivos.',
   'message.completion.loading': 'Cargando comandos…',
   'message.completion.failed': 'No se pudieron listar los comandos: ',

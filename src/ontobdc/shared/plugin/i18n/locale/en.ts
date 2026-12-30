@@ -32,6 +32,7 @@ export const en = {
   'assistant.open.ambiguous': "There is more than one with that name. Which one?",
   'assistant.intent.suggested': 'Did you mean one of these?',
   'assistant.intent.needs_project': 'I understood what you asked for, but it needs an open project.',
+  'assistant.server.needs_project': 'To answer, open a project of the server first.',
   'message.attach.files.noEntity': 'Open an entity to add files to it.',
   'message.completion.loading': 'Loading commands…',
   'message.completion.failed': 'Commands could not be listed: ',

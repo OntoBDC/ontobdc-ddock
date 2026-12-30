@@ -36,6 +36,7 @@ export const ptBR: Messages = {
   'assistant.open.ambiguous': "Há mais de uma com esse nome. Qual delas?",
   'assistant.intent.suggested': 'Você quis dizer alguma destas?',
   'assistant.intent.needs_project': 'Entendi o que você pediu, mas isso precisa de um projeto aberto.',
+  'assistant.server.needs_project': "Para eu responder, abra antes um projeto do servidor.",
   'message.attach.files.noEntity': 'Abra uma entidade para adicionar arquivos a ela.',
   'message.completion.loading': 'Carregando comandos…',
   'message.completion.failed': 'Não foi possível listar os comandos: ',
