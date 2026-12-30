@@ -200,9 +200,11 @@ export class MountSession {
       this.fs.mkdirTree(`${this.path}/${dirname(path)}`);
       const entry = found.get(path);
       if (entry?.stub && this.fs.lazyFile) {
+        // The crate names the file, and the command may read it: the bytes come from disk when the runtime asks.
+        const file = await (await this.fileHandle(path)).getFile();
         this.drop(`${this.path}/${path}`);
-        this.fs.lazyFile(`${this.path}/${path}`, entry.size, entry.mtime, () => { throw new Error('The content of the file was not read from disk.'); });
-        this.fs.utime(`${this.path}/${path}`, entry.mtime, entry.mtime);
+        this.fs.lazyFile(`${this.path}/${path}`, file.size, file.lastModified, (position, length) => readSlice(file, position, length));
+        this.fs.utime(`${this.path}/${path}`, file.lastModified, file.lastModified);
         return;
       }
       const file = this.found.get(path) ?? await (await this.fileHandle(path)).getFile();
