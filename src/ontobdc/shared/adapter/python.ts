@@ -6,7 +6,7 @@ import { commandWritesToMount } from '@/ontobdc/shared/adapter/python-sync';
 import type { PythonWorkerRequest, PythonWorkerResponse } from '@/ontobdc/shared/domain/model/python-message';
 import type { PythonLoadStage } from '@/ontobdc/shared/domain/model/python-state';
 
-type PendingKind = 'command' | 'feature-message' | 'command-utterances' | 'package-versions';
+type PendingKind = 'command' | 'feature-message' | 'command-utterances' | 'package-versions' | 'graph-query';
 
 const UNAVAILABLE = 'Python is unavailable. Reload the page to start it.';
 /** Why a queued request that changes something, or is not a command, is told to have failed when a newer identical one replaces it. */
@@ -40,6 +40,8 @@ export function initPython(): () => void {
       eventBus.publish('presentation.brasidatacenter.utterances.failed', 'python', { requestId, message });
     } else if (kind === 'package-versions') {
       eventBus.publish('presentation.python.packages.failed', 'python', { requestId, message });
+    } else if (kind === 'graph-query') {
+      eventBus.publish('presentation.python.graph.failed', 'python', { requestId, message });
     } else {
       eventBus.publish('presentation.python.command.failed', 'python', { requestId, message });
     }
@@ -164,6 +166,10 @@ export function initPython(): () => void {
       if (!payload) return;
       submit(payload.requestId, payload.packages.join(', '), 'package-versions', () => ({ type: 'package-versions', ...payload }));
     }),
+    eventBus.subscribe('presentation.python.graph.requested', ({ payload }) => {
+      if (!payload) return;
+      submit(payload.requestId, `graph ${payload.operation}`, 'graph-query', () => ({ type: 'graph-query', ...payload }));
+    }),
     // The folder of the container changed by other means than a command: the runtime reads what differs.
     eventBus.subscribe('presentation.python.mount.invalidated', ({ payload }) => {
       worker?.postMessage({ type: 'invalidate', ...(payload?.paths ? { paths: payload.paths } : {}) } satisfies PythonWorkerRequest);
@@ -232,6 +238,11 @@ export function initPython(): () => void {
             queue.settle(data.requestId, 'done');
             eventBus.publish('presentation.python.packages.completed', 'python', {
               requestId: data.requestId, versions: data.versions,
+            });
+          } else if (data.type === 'graph-query-result') {
+            queue.settle(data.requestId, 'done');
+            eventBus.publish('presentation.python.graph.completed', 'python', {
+              requestId: data.requestId, json: data.json,
             });
           } else if (data.type === 'command-failed') {
             queue.settle(data.requestId, 'failed', data.message);

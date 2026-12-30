@@ -7,7 +7,7 @@ import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 import { translate } from '@/ontobdc/shared/plugin/i18n';
 
-const UNMATCHED = 'presentation.assistant.phrase.unmatched';
+const UNMATCHED = 'presentation.assistant.graph_query.unmatched';
 const SOURCE = 'assistant_on_phrase_unmatched_remote';
 
 type UnmatchedPhrase = AppEventMap[typeof UNMATCHED];
@@ -25,7 +25,7 @@ export class OnAssistantPhraseUnmatchedRemote {
   static readonly METADATA: ListenerMetadata = {
     id: SOURCE,
     logical_component: 'assistant',
-    description: 'Gives the server a prompt that no catalog command and no usage-ontology phrase matched, when the open container is of the server, and says what the server answers.',
+    description: 'Gives the server a prompt that no graph query matched, when the open container is of the server, and says what the server answers.',
     arguments: [
       {
         listen: [UNMATCHED],

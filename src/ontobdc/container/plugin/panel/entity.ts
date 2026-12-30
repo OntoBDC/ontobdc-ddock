@@ -5,6 +5,7 @@ import { documentPath } from '@/ontobdc/shared/adapter/document-iri';
 import { entityLabel } from '@/ontobdc/shared/adapter/entity-label';
 import { EntityRepository } from '@/ontobdc/shared/adapter/entity-repository';
 import { clearPending, markPending, nameIn } from '@/ontobdc/shared/adapter/facade-labels';
+import { relatedSections } from '@/ontobdc/shared/adapter/related-sections';
 import type { Mountable } from '@/ontobdc/shared/adapter/view';
 import { fieldKey } from '@/ontobdc/shared/adapter/entity-field-key';
 import type { EntityField } from '@/ontobdc/shared/domain/model/entity';
@@ -65,7 +66,8 @@ const ACTIONS: Array<{ action: Action; icon: string; label: MessageKey }> = [
  * with the id; Delete is enabled the same way when the facade says its instances can
  * be deleted, and publishes `presentation.entity.delete.requested`. Nothing else
  * changes an entity yet. Closing the tab
- * publishes `presentation.main.entity.closed` with the id.
+ * publishes `presentation.main.entity.closed` with the id. After the fields come the
+ * entities related to this one, by type (`relatedSections`).
  */
 export default function makeEntity({ id }: { id: string }): Mountable {
   const globalId = id.startsWith(ID_PREFIX) ? id.slice(ID_PREFIX.length) : id;
@@ -108,6 +110,7 @@ export default function makeEntity({ id }: { id: string }): Mountable {
 
   // The titles of the blocks of the fields that are open: the others are closed.
   const openGroups = new Set<string>();
+  const related = relatedSections(globalId);
 
   const render = (): void => {
     for (const { button, label } of buttons) {
@@ -228,7 +231,8 @@ export default function makeEntity({ id }: { id: string }): Mountable {
       return block;
     });
 
-    root.replaceChildren(actions, header, fields, ...blocks);
+    root.replaceChildren(actions, header, fields, ...blocks, related.element);
+    related.draw();
     applyTranslations(root);
     // The first time, and when the person asks to read it again, the fields that are likely to change
     // wait behind a skeleton: the facade setup, or the answer, takes them off.
@@ -281,6 +285,7 @@ export default function makeEntity({ id }: { id: string }): Mountable {
     },
     dispose: () => {
       unsubscribers.forEach((unsubscribe) => unsubscribe());
+      related.dispose();
       root.remove();
       eventBus.publish('presentation.main.entity.closed', SOURCE, { id: globalId });
     },

@@ -148,6 +148,15 @@ export class Config {
     return value;
   }
 
+  /** The list of texts at the path; it has to be there, not be empty, and hold no blank text. */
+  static strings(path: string): string[] {
+    const value = valueAt(path);
+    if (!Array.isArray(value) || value.length === 0 || value.some((item) => typeof item !== 'string' || !item.trim())) {
+      throw new Error(`The config has no list of texts at "${path}".`);
+    }
+    return value as string[];
+  }
+
   /**
    * The text the config gives to a placeholder of a message, in the language: `lang.<name>.<language>`; it has to be
    * there and not be blank.

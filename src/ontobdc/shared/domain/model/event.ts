@@ -7,6 +7,8 @@ import type {
   PythonFeatureMessageRequest,
   PythonPackageVersionsRequest,
   PythonPackageVersionsResult,
+  PythonGraphQueryRequest,
+  PythonGraphQueryResult,
   PythonFeatureMessageResult,
 } from '@/ontobdc/shared/domain/model/python-command';
 import type { PythonLoadStage, PythonState } from '@/ontobdc/shared/domain/model/python-state';
@@ -141,6 +143,10 @@ type CoreEvents = {
     suggestions?: Array<{ label: string; commandLine: string } | { label: string; open: { group: string; id: string } }>;
     /** The reply says something went wrong: it is drawn as the error of a command. */
     failed?: boolean;
+    /** A SPARQL query the reply may show collapsed, for audit. */
+    audit?: string;
+    /** The label of the collapsed audit block. */
+    auditLabel?: string;
   };
   /** The person chose one of the commands the assistant suggested, with the line that runs it. */
   'presentation.assistant.suggestion.chosen': { commandLine: string };
@@ -150,6 +156,8 @@ type CoreEvents = {
   'presentation.assistant.intent.unmatched': { text: string; language: string };
   /** A prompt that no catalog command matched also reached no greeting and no usage-ontology phrase above the minimum score. */
   'presentation.assistant.phrase.unmatched': { text: string; language: string };
+  /** A prompt that no catalog command and no usage-ontology phrase matched also built no confident graph query. */
+  'presentation.assistant.graph_query.unmatched': { text: string; language: string };
   /** A prompt that no catalog command and no usage-ontology phrase matched also reached no option close enough to offer. */
   'presentation.assistant.options.unmatched': { text: string; language: string };
 
@@ -280,6 +288,10 @@ type CoreEvents = {
   'presentation.brasidatacenter.utterances.requested': PythonCommandUtterancesRequest;
   'presentation.brasidatacenter.utterances.completed': PythonCommandUtterancesResult;
   'presentation.brasidatacenter.utterances.failed': { requestId: string; message: string };
+  /** Ask the runtime for the ontology index of the open container, or to run a SPARQL SELECT against it. */
+  'presentation.python.graph.requested': PythonGraphQueryRequest;
+  'presentation.python.graph.completed': PythonGraphQueryResult;
+  'presentation.python.graph.failed': { requestId: string; message: string };
   /** Ask the runtime which versions of these packages are installed in it. */
   'presentation.python.packages.requested': PythonPackageVersionsRequest;
   'presentation.python.packages.completed': PythonPackageVersionsResult;

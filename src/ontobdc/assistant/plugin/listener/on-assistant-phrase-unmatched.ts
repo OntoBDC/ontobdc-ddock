@@ -7,7 +7,7 @@ import type { AppEventMap } from '@/ontobdc/shared/domain/model/event';
 import type { ListenerMetadata } from '@/ontobdc/shared/domain/model/listener';
 import { translate } from '@/ontobdc/shared/plugin/i18n';
 
-const UNMATCHED = 'presentation.assistant.phrase.unmatched';
+const UNMATCHED = 'presentation.assistant.graph_query.unmatched';
 const SOURCE = 'assistant_on_phrase_unmatched';
 
 type UnmatchedPhrase = AppEventMap[typeof UNMATCHED];
@@ -16,7 +16,7 @@ export class OnAssistantPhraseUnmatched {
   static readonly METADATA: ListenerMetadata = {
     id: 'assistant_on_phrase_unmatched',
     logical_component: 'assistant',
-    description: 'Runs StandardAssistantBestOptions on a prompt that no catalog command and no usage-ontology phrase matched, when the open container is not of a server, showing progress while it scores and clearing its own activity when it finishes or fails.',
+    description: 'Runs StandardAssistantBestOptions on a prompt that no graph query matched, when the open container is not of a server, showing progress while it scores and clearing its own activity when it finishes or fails.',
     arguments: [
       {
         listen: [UNMATCHED],

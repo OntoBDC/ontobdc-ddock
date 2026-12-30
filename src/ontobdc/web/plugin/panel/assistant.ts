@@ -5,6 +5,7 @@ import { keepListing, listingOf } from '@/ontobdc/shared/adapter/listing-store';
 import { keepResult, resultOf, type TabResult } from '@/ontobdc/shared/adapter/result-store';
 import { watchAssistantWork } from '@/ontobdc/shared/adapter/assistant-work';
 import { isMobile } from '@/ontobdc/shared/adapter/viewport';
+import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
 import { getLocale, translate } from '@/ontobdc/shared/plugin/i18n';
 import { SUGGEST_ICON } from '@/ontobdc/shared/adapter/menu-icons';
 import { renderOptions } from '@/ontobdc/shared/adapter/message-options';
@@ -46,6 +47,7 @@ type ActivityLine = Pick<CommandQueueItem, 'label' | 'startedAt'>;
 
 /** Content host for the Assistant tab, discovered by the panel plugin loader: the conversation with the assistant. */
 export default function makeAssistant(): Mountable {
+  ContainerRepository.getInstance();
   const element = document.createElement('div');
   element.className = 'panel-content assistant-panel';
 
@@ -209,14 +211,26 @@ export default function makeAssistant(): Mountable {
   });
   const optionStops: Array<() => void> = [];
   // What the assistant says: the text, the actions it offers as buttons, and the commands a prompt may mean.
-  const unsubscribeReply = eventBus.subscribe('presentation.assistant.reply.requested', ({ payload }) => {
+  const unsubscribeReply = eventBus.subscribe('presentation.assistant.reply.requested', (event) => {
+    const payload = event.payload;
     if (!payload) return;
     hideWelcomeLoading();
     const bubble = document.createElement('p');
     bubble.className = payload.failed ? 'assistant-bubble assistant-result' : 'assistant-bubble';
     if (payload.failed) bubble.dataset.failed = 'true';
+    if (event.source === 'assistant_mobile_welcome') bubble.dataset.welcome = 'true';
     bubble.replaceChildren(...messageNodes(payload.text));
     append(bubble);
+    if (payload.audit) {
+      const details = document.createElement('details');
+      details.className = 'assistant-audit';
+      const summary = document.createElement('summary');
+      summary.textContent = payload.auditLabel ?? payload.audit;
+      const pre = document.createElement('pre');
+      pre.textContent = payload.audit;
+      details.append(summary, pre);
+      append(details);
+    }
     if (payload.options?.length) {
       const options = renderOptions(payload.options, (message) => say(message, true));
       optionStops.push(options.dispose);
@@ -245,6 +259,21 @@ export default function makeAssistant(): Mountable {
       append(suggestions);
     }
   });
+  const showOpenWelcome = (): void => {
+    const opened = ContainerRepository.getInstance().get();
+    if (!opened) return;
+    const name = opened.inspect.content.title?.trim() || opened.name.trim();
+    if (!name) throw new Error('The open container has no name for the welcome.');
+    const bubble = chat.querySelector<HTMLElement>('.assistant-bubble[data-welcome="true"]');
+    if (!bubble) return;
+    bubble.replaceChildren(...messageNodes(translate('assistant.welcome.open', { name })));
+    const options = bubble.nextElementSibling;
+    if (options?.classList.contains('assistant-options')) options.remove();
+  };
+  const unsubscribeWelcomeOpened = [
+    eventBus.subscribe('presentation.container.local.opened', showOpenWelcome),
+    eventBus.subscribe('presentation.container.remote.opened', showOpenWelcome),
+  ];
 
   // What goes on is shown below the conversation, a line for each thing, with the seconds it has taken so far.
   const activity = document.createElement('div');
@@ -324,6 +353,7 @@ export default function makeAssistant(): Mountable {
       unsubscribeActivity();
       unsubscribeActivityFinished();
       unsubscribeReply();
+      unsubscribeWelcomeOpened.forEach((stop) => stop());
       unsubscribeCommand();
       unsubscribeCreated();
       unsubscribeCreatedFailed();

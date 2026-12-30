@@ -1,0 +1,158 @@
+statechart:
+  name: StandardAssistantGraphQuery
+  label:
+    en: "Assistant Graph Query"
+    pt-br: "Consulta ao Grafo do Assistente"
+  description:
+    en: "Read a prompt that no catalog command and no usage-ontology phrase matched, link it to the ontology of the open container, compose a SPARQL query, and either answer with the data or leave the prompt to the next step."
+    pt-br: "Lê um prompt que nenhum comando do catálogo e nenhuma frase da ontologia de uso coincidiu, liga-o à ontologia do contêiner aberto, compõe uma consulta SPARQL, e ou responde com os dados ou deixa o prompt para o passo seguinte."
+
+  root state:
+    name: standard_assistant_graph_query
+    initial: undefined
+
+    states:
+      - name: undefined
+        label:
+          en: "Undefined"
+          pt-br: "Indefinido"
+        description:
+          en: "Initial state before the unmatched prompt is received."
+          pt-br: "Estado inicial antes de o prompt sem correspondência ser recebido."
+        transitions:
+          - target: graph_query_received
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_RECEIVED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_RECEIVED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.UNDEFINED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_RECEIVED)
+
+      - name: graph_query_received
+        label:
+          en: "Graph Query Received"
+          pt-br: "Consulta ao Grafo Recebida"
+        description:
+          en: "The unmatched prompt has text, and the language of the person is known."
+          pt-br: "O prompt sem correspondência tem texto, e o idioma da pessoa é conhecido."
+        transitions:
+          - target: graph_query_ontology_prepared
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_ONTOLOGY_PREPARED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_ONTOLOGY_PREPARED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_RECEIVED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_ONTOLOGY_PREPARED)
+
+      - name: graph_query_ontology_prepared
+        label:
+          en: "Graph Query Ontology Prepared"
+          pt-br: "Ontologia da Consulta Preparada"
+        description:
+          en: "The ontology index of the graphs that are loaded is ready, or there is no container graph to ask."
+          pt-br: "O índice da ontologia dos grafos carregados está pronto, ou não há grafo de contêiner para perguntar."
+        transitions:
+          - target: graph_query_linked
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_LINKED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_LINKED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_ONTOLOGY_PREPARED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_LINKED)
+          - target: graph_query_unmatched
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_UNMATCHED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_UNMATCHED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_ONTOLOGY_PREPARED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_UNMATCHED)
+
+      - name: graph_query_linked
+        label:
+          en: "Graph Query Linked"
+          pt-br: "Consulta ao Grafo Ligada"
+        description:
+          en: "The question was linked to ontology terms, or nothing reached the confidence floor."
+          pt-br: "A pergunta foi ligada a termos da ontologia, ou nada alcançou o piso de confiança."
+        transitions:
+          - target: graph_query_composed
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_COMPOSED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_COMPOSED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_LINKED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_COMPOSED)
+          - target: graph_query_clarified
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_CLARIFIED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_CLARIFIED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_LINKED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_CLARIFIED)
+          - target: graph_query_unmatched
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_UNMATCHED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_UNMATCHED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_LINKED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_UNMATCHED)
+
+      - name: graph_query_composed
+        label:
+          en: "Graph Query Composed"
+          pt-br: "Consulta ao Grafo Composta"
+        description:
+          en: "A SPARQL query was composed from the linked terms, or the terms could not be stitched."
+          pt-br: "Uma consulta SPARQL foi composta a partir dos termos ligados, ou os termos não puderam ser costurados."
+        transitions:
+          - target: graph_query_validated
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_VALIDATED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_VALIDATED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_COMPOSED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_VALIDATED)
+          - target: graph_query_unmatched
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_UNMATCHED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_UNMATCHED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_COMPOSED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_UNMATCHED)
+
+      - name: graph_query_validated
+        label:
+          en: "Graph Query Validated"
+          pt-br: "Consulta ao Grafo Validada"
+        description:
+          en: "The composed query only names terms of the schema."
+          pt-br: "A consulta composta só nomeia termos do esquema."
+        transitions:
+          - target: graph_query_executed
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_EXECUTED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_EXECUTED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_VALIDATED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_EXECUTED)
+
+      - name: graph_query_executed
+        label:
+          en: "Graph Query Executed"
+          pt-br: "Consulta ao Grafo Executada"
+        description:
+          en: "The query ran against the graphs of the container."
+          pt-br: "A consulta correu contra os grafos do contêiner."
+        transitions:
+          - target: graph_query_answered
+            guard: handler.can_transit_to(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_ANSWERED)
+            action: handler.perform_state_transition(to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_ANSWERED)
+            contract:
+              - after: handler.validate_state_transition(from_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_EXECUTED, to_state = AssistantGraphQueryProcessStatePort.GRAPH_QUERY_ANSWERED)
+
+      - name: graph_query_answered
+        label:
+          en: "Graph Query Answered"
+          pt-br: "Consulta ao Grafo Respondida"
+        description:
+          en: "The assistant answered with the data, or said what was searched when nothing was found."
+          pt-br: "O assistente respondeu com os dados, ou disse o que foi procurado quando nada foi encontrado."
+        type: final
+
+      - name: graph_query_clarified
+        label:
+          en: "Graph Query Clarified"
+          pt-br: "Consulta ao Grafo Esclarecida"
+        description:
+          en: "Two terms still competed, so the assistant asked a short clarifying question."
+          pt-br: "Dois termos ainda competiam, então o assistente fez uma pergunta curta de esclarecimento."
+        type: final
+
+      - name: graph_query_unmatched
+        label:
+          en: "Graph Query Unmatched"
+          pt-br: "Consulta ao Grafo Sem Correspondência"
+        description:
+          en: "No confident query could be built, so the prompt is left to whoever listens for an unmatched graph query."
+          pt-br: "Nenhuma consulta confiante pôde ser montada, então o prompt fica para quem escuta uma consulta ao grafo sem correspondência."
+        type: final

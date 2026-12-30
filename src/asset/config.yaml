@@ -19,6 +19,53 @@ assistant:
     minimumScore: 0.85
     # How many of the closest resolved suggestions to show as buttons, best first. Fewer are shown when fewer qualify.
     offered: 5
+  graphQuery:
+    # How close (the cosine, from 0 to 1) a span of the question has to be to an ontology term to be linked to it.
+    # A lexical match of a label or a local name scores 1. Measured with multilingual-e5-small.
+    minimumScore: 0.85
+    # How many result items to show in the reply. The rest are counted.
+    shown: 8
+    operators:
+      count:
+        en: ["how many", "count of", "number of"]
+        pt-BR: ["quantos", "quantas", "quantidade de", "numero de", "número de"]
+        es-ES: ["cuantos", "cuantas", "cuántos", "cuántas", "cantidad de", "numero de", "número de"]
+      negation:
+        en: ["without", "with no", "that have no", "that has no"]
+        pt-BR: ["sem", "que nao tem", "que não tem", "que nao têm", "que não têm"]
+        es-ES: ["sin", "que no tiene", "que no tienen"]
+      greater:
+        en: ["greater than", "more than", "above", "over"]
+        pt-BR: ["maior que", "maior do que", "acima de", "mais de"]
+        es-ES: ["mayor que", "mayor de", "mas de", "más de", "por encima de"]
+      less:
+        en: ["less than", "smaller than", "below", "under"]
+        pt-BR: ["menor que", "menor do que", "abaixo de", "menos de"]
+        es-ES: ["menor que", "menor de", "menos de", "por debajo de"]
+      greaterOrEqual:
+        en: ["at least", "greater than or equal"]
+        pt-BR: ["pelo menos", "maior ou igual"]
+        es-ES: ["al menos", "mayor o igual"]
+      lessOrEqual:
+        en: ["at most", "less than or equal"]
+        pt-BR: ["no maximo", "no máximo", "menor ou igual"]
+        es-ES: ["como maximo", "como máximo", "menor o igual"]
+      orderAsc:
+        en: ["in order", "ascending", "from smallest"]
+        pt-BR: ["em ordem", "crescente", "do menor"]
+        es-ES: ["en orden", "ascendente", "del menor"]
+      orderDesc:
+        en: ["descending", "from largest"]
+        pt-BR: ["decrescente", "do maior"]
+        es-ES: ["descendente", "del mayor"]
+      recent:
+        en: ["most recent", "latest", "newest"]
+        pt-BR: ["mais recente", "mais recentes", "ultimo", "último", "ultima", "última"]
+        es-ES: ["mas reciente", "más reciente", "mas recientes", "más recientes", "ultimo", "último"]
+      limit:
+        en: ["top", "first", "limit"]
+        pt-BR: ["primeiros", "primeiras", "top"]
+        es-ES: ["primeros", "primeras", "top"]
 
 # The addresses the application talks to. Read through the config adapter.
 server:

@@ -601,6 +601,8 @@
   .assistant-card-cell { display: flex; flex-direction: column; gap: 3px; }
   .assistant-card-bar { display: block; height: 4px; border-radius: 2px; background: var(--text-link); opacity: .7; }
   .assistant-bubble[data-from="user"] { align-self: flex-end; max-width: 85%; background: var(--selection); border-color: transparent; color: var(--text-on-selection); border-radius: 14px 14px 4px 14px; }
+  .assistant-audit { align-self: stretch; margin: 0; color: var(--text-secondary); font-size: 12px; }
+  .assistant-audit pre { margin: 6px 0 0; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 11px; }
 
   /* Image and PDF tabs: one file, as the browser renders it. */
   .document-viewer { position: relative; overflow: hidden; background: var(--surface); outline: none; }
@@ -892,6 +894,9 @@
   .entity-group-title::before { content: ''; flex: 0 0 auto; width: 6px; height: 6px; border-right: 2px solid currentColor; border-bottom: 2px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
   .entity-group[open] > .entity-group-title::before { transform: rotate(45deg); }
   .entity-group-title:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+  /* The entities related to the one of the tab, in a block for each type: a rule between one and the next. */
+  .entity-related-item + .entity-related-item { margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--border-subtle); }
+  .entity-related-title { margin-bottom: 4px; font-weight: 600; }
   .entity-fields dd { margin: 0; overflow-wrap: anywhere; white-space: pre-wrap; }
   .table-viewer { overflow: auto; color: var(--text); font-size: 13px; }
   .entity-table { border-collapse: collapse; width: max-content; min-width: 100%; }

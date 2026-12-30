@@ -168,3 +168,29 @@ export function runPackageVersionsQuery(source: string, packages: string[]): Pro
     eventBus.publish('presentation.python.packages.requested', source, { requestId, packages });
   });
 }
+
+/** Ask the runtime for the ontology index, or to run SPARQL, and wait for the JSON it answers. */
+export function runGraphQuery(source: string, mount: PythonMount, operation: 'index' | 'sparql', sparql?: string): Promise<unknown> {
+  const requestId = crypto.randomUUID();
+  return waitForPythonReady().then(() => new Promise((resolve, reject) => {
+    const stop = (): void => {
+      unsubscribeCompleted();
+      unsubscribeFailed();
+    };
+    const unsubscribeCompleted = eventBus.subscribe('presentation.python.graph.completed', (event) => {
+      if (event.payload?.requestId !== requestId) return;
+      stop();
+      try {
+        resolve(JSON.parse(event.payload.json) as unknown);
+      } catch (error) {
+        reject(error instanceof Error ? error : new Error(String(error)));
+      }
+    });
+    const unsubscribeFailed = eventBus.subscribe('presentation.python.graph.failed', (event) => {
+      if (event.payload?.requestId !== requestId) return;
+      stop();
+      reject(new Error(event.payload.message));
+    });
+    eventBus.publish('presentation.python.graph.requested', source, { requestId, mount, operation, ...(sparql ? { sparql } : {}) });
+  }));
+}

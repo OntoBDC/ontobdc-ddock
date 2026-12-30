@@ -115,3 +115,17 @@ export type PythonPackageVersionsResult = {
   /** The installed version of each package asked for; `null` for one that is not installed. */
   versions: Record<string, string | null>;
 };
+
+/** Asks the runtime for the ontology index of the open container, or to run a SPARQL SELECT against it. */
+export type PythonGraphQueryRequest = {
+  requestId: string;
+  mount: PythonMount;
+  operation: 'index' | 'sparql';
+  sparql?: string;
+};
+
+/** What the graph query answered: JSON text of the index or of the rows. */
+export type PythonGraphQueryResult = {
+  requestId: string;
+  json: string;
+};

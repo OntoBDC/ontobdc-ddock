@@ -1,6 +1,8 @@
 import type { AssistantMobileWelcomeFound } from '@/ontobdc/assistant/domain/model/mobile-welcome';
+import { ContainerRepository } from '@/ontobdc/shared/adapter/container-repository';
 import { eventBus } from '@/ontobdc/shared/adapter/event-bus';
 import type { CapabilityContext, CapabilityMetadata } from '@/ontobdc/shared/domain/model/capability';
+import { translate } from '@/ontobdc/shared/plugin/i18n';
 
 const SOURCE = 'assistant_mobile_welcome';
 
@@ -21,8 +23,15 @@ export class WelcomeShownCapability {
     const found = context.etl.read(context.machine, context.requestId, 'welcome_found')?.result as AssistantMobileWelcomeFound | undefined;
     if (!found) throw new Error('The mobile welcome of the assistant has no messages to show.');
     if (found.messages.length === 0) throw new Error('The mobile welcome of the assistant has no message to show.');
-    for (const message of found.messages) {
-      eventBus.publish('presentation.assistant.reply.requested', SOURCE, { text: message.text, options: message.options });
+    const opened = ContainerRepository.getInstance().get();
+    if (opened) {
+      const name = opened.inspect.content.title?.trim() || opened.name.trim();
+      if (!name) throw new Error('The open container has no name for the welcome.');
+      eventBus.publish('presentation.assistant.reply.requested', SOURCE, { text: translate('assistant.welcome.open', { name }) });
+    } else {
+      for (const message of found.messages) {
+        eventBus.publish('presentation.assistant.reply.requested', SOURCE, { text: message.text, options: message.options });
+      }
     }
     context.etl.write(context.machine, context.requestId, context.state, {
       phase: 'done',

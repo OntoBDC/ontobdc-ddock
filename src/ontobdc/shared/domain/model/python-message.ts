@@ -7,6 +7,8 @@ import type {
   PythonFeatureMessageResult,
   PythonPackageVersionsRequest,
   PythonPackageVersionsResult,
+  PythonGraphQueryRequest,
+  PythonGraphQueryResult,
   PythonToolRequest,
   PythonToolResult,
 } from './python-command';
@@ -19,6 +21,7 @@ export type PythonWorkerRequest =
   | ({ type: 'feature-message' } & PythonFeatureMessageRequest)
   | ({ type: 'command-utterances' } & PythonCommandUtterancesRequest)
   | ({ type: 'package-versions' } & PythonPackageVersionsRequest)
+  | ({ type: 'graph-query' } & PythonGraphQueryRequest)
   | ({ type: 'tool' } & PythonToolRequest)
   /** The folder of the container may have changed on disk, by other means than a command: at `paths` (relative to the folder), or anywhere. */
   | { type: 'invalidate'; paths?: string[] };
@@ -31,5 +34,6 @@ export type PythonWorkerResponse =
   | ({ type: 'feature-message-result' } & PythonFeatureMessageResult)
   | ({ type: 'command-utterances-result' } & PythonCommandUtterancesResult)
   | ({ type: 'package-versions-result' } & PythonPackageVersionsResult)
+  | ({ type: 'graph-query-result' } & PythonGraphQueryResult)
   | ({ type: 'tool-result' } & PythonToolResult)
   | { type: 'command-failed'; requestId: string; message: string };

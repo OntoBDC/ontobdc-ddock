@@ -3,6 +3,7 @@ import type { PyodideAPI } from 'pyodide';
 import { MountSession, type RuntimeFs } from './python-mount';
 import { commandForcesPull, commandWritesToMount } from './python-sync';
 import { TOOL_OPERATIONS, type PythonCommandUtterancesResult } from '@/ontobdc/shared/domain/model/python-command';
+import { GRAPH_QUERY_PYTHON } from '@/ontobdc/shared/adapter/graph-query-python';
 import type { PythonWorkerRequest, PythonWorkerResponse } from '@/ontobdc/shared/domain/model/python-message';
 import type { PythonLoadStage } from '@/ontobdc/shared/domain/model/python-state';
 
@@ -453,6 +454,56 @@ installed = micropip.list()
 json.dumps({name: (installed[name].version if name in installed else None) for name in PACKAGES})
 `;
 
+/** Mounts the container if needed, then builds the ontology index or runs a SPARQL SELECT. */
+async function runGraphQuery(request: Extract<PythonWorkerRequest, { type: 'graph-query' }>): Promise<void> {
+  const { requestId, mount, operation, sparql } = request;
+  try {
+    if (!runtime) throw new Error('Python has not been started by the layout.');
+    const python = await runtime;
+    if (!mount.path.startsWith('/') || mount.path === '/' || mount.path.split('/').some((part) => part === '..' || part === '.')) {
+      throw new Error('The container mount must be an absolute directory path.');
+    }
+    const cwd = mount.cwd ?? mount.path;
+    if (session && !(mount.handle && await session.isFor(mount.path, mount.handle))) await endSession(python);
+    if (mount.handle) {
+      if (!session) {
+        python.FS.mkdirTree(mount.path);
+        if ((python.FS.readdir(mount.path) as string[]).some((name) => name !== '.' && name !== '..')) {
+          throw new Error('The registered container location conflicts with the runtime filesystem.');
+        }
+        session = new MountSession(mount.path, mount.handle, runtimeFs(python));
+      }
+      // A graph query reads the Turtle of the container, including files the crate only describes.
+      // A metadata-only refresh leaves those files as stubs, and reading a stub fails.
+      await session.refresh(true);
+    } else {
+      python.FS.mkdirTree(mount.path);
+      for (const file of mount.files ?? []) {
+        if (file.path.startsWith('/') || file.path.split('/').includes('..')) throw new Error('Invalid metadata path.');
+        const path = `${mount.path}/${file.path}`;
+        python.FS.mkdirTree(path.slice(0, path.lastIndexOf('/')));
+        python.FS.writeFile(path, new Uint8Array(file.data));
+      }
+    }
+    python.globals.set('CONTAINER_PATH', cwd);
+    python.globals.set('OPERATION_NAME', operation);
+    python.globals.set('SPARQL_TEXT', sparql ?? '');
+    try {
+      const json = String(await python.runPythonAsync(GRAPH_QUERY_PYTHON));
+      const message: PythonWorkerResponse = { type: 'graph-query-result', requestId, json };
+      self.postMessage(message);
+    } finally {
+      for (const name of ['CONTAINER_PATH', 'OPERATION_NAME', 'SPARQL_TEXT']) if (python.globals.has(name)) python.globals.delete(name);
+    }
+  } catch (error) {
+    const message: PythonWorkerResponse = {
+      type: 'command-failed', requestId,
+      message: error instanceof Error ? error.message : String(error),
+    };
+    self.postMessage(message);
+  }
+}
+
 async function runPackageVersions(request: Extract<PythonWorkerRequest, { type: 'package-versions' }>): Promise<void> {
   const { requestId, packages } = request;
   try {
@@ -519,6 +570,8 @@ self.onmessage = ({ data }: MessageEvent<PythonWorkerRequest>) => {
     queue = queue.then(() => runTool(data));
   } else if (data.type === 'package-versions') {
     queue = queue.then(() => runPackageVersions(data));
+  } else if (data.type === 'graph-query') {
+    queue = queue.then(() => runGraphQuery(data));
   } else if (data.type === 'invalidate') {
     // In line with the commands, so what it says holds from the next command on and not before.
     queue = queue.then(() => session?.invalidate(data.paths));
